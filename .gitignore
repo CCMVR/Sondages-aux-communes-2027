@@ -1,0 +1,9 @@
+# Fichiers sources et références locales à ne pas publier sur GitHub Pages
+Plan-guide_elus_CCMVR_2026-2032_V19.pptx
+Sondage_CTG-main/
+
+# Fichiers temporaires et système
+*.tmp
+__pycache__/
+.DS_Store
+Thumbs.db

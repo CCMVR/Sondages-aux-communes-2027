@@ -1,0 +1,126 @@
+// Configuration centrale de l'application Plan-guide CCMVR 2026-2032
+window.CCMVR_CONFIG = (function () {
+    const SUPABASE_URL = 'https://bnloivgpihtsxydjkgyc.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_fbKnhaRTGyEX-5efiKHpuQ_PngXFvvt';
+
+    const COMMUNES = [
+        'Bas-en-Basset',
+        'Beauzac',
+        'Boisset',
+        "La Chapelle-d'Aurec",
+        'Les Villettes',
+        'Malvalette',
+        'Monistrol-sur-Loire',
+        'Saint-André-de-Chalencon',
+        'Saint-Pal-de-Chalencon',
+        'Saint-Pal-de-Mons',
+        'Sainte-Sigolène',
+        'Solignac-sous-Roche',
+        'Tiranges',
+        'Valprivas'
+    ];
+
+    const THEMATIQUES = [
+        { id: 'eau_assainissement', label: 'Eau Assainissement', shortLabel: 'Eau & Ass.', icon: '💧', color: '#0284c7' },
+        { id: 'environnement_energie', label: 'Environnement-Énergie', shortLabel: 'Env. & Énergie', icon: '🌿', color: '#65a30d' },
+        { id: 'enfance_jeunesse_solidarite', label: 'Enfance jeunesse et solidarité', shortLabel: 'Enfance & Solid.', icon: '🤝', color: '#ea8e00' },
+        { id: 'sport_culture', label: 'Sport et culture', shortLabel: 'Sport & Culture', icon: '🎭', color: '#e4093b' },
+        { id: 'mobilite', label: 'Mobilité', shortLabel: 'Mobilité', icon: '🚲', color: '#0d9488' },
+        { id: 'economie', label: 'Économie', shortLabel: 'Économie', icon: '🏭', color: '#42396b' },
+        { id: 'tourisme', label: 'Tourisme', shortLabel: 'Tourisme', icon: '🥾', color: '#d97706' },
+        { id: 'gemapi', label: 'GEMAPI', shortLabel: 'GEMAPI', icon: '🏞️', color: '#2563eb' },
+        { id: 'batiment_travaux', label: 'Bâtiment-Travaux', shortLabel: 'Bâtiment-Travaux', icon: '🏗️', color: '#475569' },
+        { id: 'dechets', label: 'Déchets', shortLabel: 'Déchets', icon: '♻️', color: '#16a34a' },
+        { id: 'cooperation_mutualisation', label: 'Coopération-mutualisation', shortLabel: 'Coopération', icon: '🔗', color: '#7c3aed' },
+        { id: 'logement_pvd', label: 'Logement-PVD', shortLabel: 'Logement-PVD', icon: '🏘️', color: '#db2777' }
+    ];
+
+    const PORTEE_OPTIONS = [
+        { value: 'notre_commune', label: 'Notre commune', desc: 'Action localisée sur notre territoire communal' },
+        { value: 'plusieurs_communes', label: 'Plusieurs communes', desc: 'Projet mutualisé entre 2 communes ou plus' },
+        { value: 'toutes_communes', label: 'Toutes les communes', desc: 'Action d’intérêt communautaire à l’échelle CCMVR' }
+    ];
+
+    const COUT_INVESTISSEMENT = [
+        { value: '< 50 k€', label: '< 50 k€', hint: 'Petit équipement / étude', minK: 0, maxK: 50, midK: 25 },
+        { value: '50 à 200 k€', label: '50 à 200 k€', hint: 'Projet structurant moyen', minK: 50, maxK: 200, midK: 125 },
+        { value: '> 200 k€', label: '> 200 k€', hint: 'Opération majeure / PPI', minK: 200, maxK: 400, midK: 300 },
+        { value: 'Je ne sais pas', label: 'Je ne sais pas', hint: 'À chiffrer avec les services', minK: 0, maxK: 0, midK: 0 }
+    ];
+
+    const COUT_FONCTIONNEMENT = [
+        { value: 'Aucun', label: 'Aucun', hint: 'Pas de charge récurrente', midK: 0 },
+        { value: '< 10 k€', label: '< 10 k€ / an', hint: 'Entretien ou gestion légère', midK: 5 },
+        { value: '10 à 50 k€', label: '10 à 50 k€ / an', hint: 'Animation / maintenance', midK: 30 },
+        { value: '> 50 k€', label: '> 50 k€ / an', hint: 'Service dédié / ETP', midK: 65 },
+        { value: 'Je ne sais pas', label: 'Je ne sais pas', hint: 'À estimer en commission', midK: 0 }
+    ];
+
+    const FINANCEMENTS_SUGGESTIONS = [
+        'DETR (État)',
+        'DSIL (État)',
+        'Département 43',
+        'Région AuRA',
+        'Fonds Vert',
+        'Agence de l’Eau',
+        'CAF / MSA',
+        'Europe / LEADER',
+        'Autofinancement / Recettes'
+    ];
+
+    const ACTEURS_OPTIONS = [
+        'Communes',
+        'Habitants',
+        'Entreprises',
+        'Associations',
+        'Autres'
+    ];
+
+    const ECHEANCES = [
+        { value: 'Début de mandat (2026-2027)', short: '2026-2027', label: 'Début de mandat', badge: 'Priorité court terme' },
+        { value: 'Milieu de mandat (2028-2029)', short: '2028-2029', label: 'Milieu de mandat', badge: 'Horizon moyen terme' },
+        { value: 'Fin de mandat (2030-2032)', short: '2030-2032', label: 'Fin de mandat', badge: 'Perspective long terme' }
+    ];
+
+    function getThemeById(id) {
+        return THEMATIQUES.find(t => t.id === id) || { id, label: id, shortLabel: id, icon: '📌', color: '#42396b' };
+    }
+
+    function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function formatPortee(portee, communes) {
+        if (portee === 'toutes_communes') return 'Toutes les communes (14)';
+        if (portee === 'plusieurs_communes') {
+            return (communes && communes.length)
+                ? `Plusieurs communes (${communes.join(', ')})`
+                : 'Plusieurs communes';
+        }
+        return 'Notre commune';
+    }
+
+    return {
+        SUPABASE_URL,
+        SUPABASE_KEY,
+        COMMUNES,
+        THEMATIQUES,
+        PORTEE_OPTIONS,
+        COUT_INVESTISSEMENT,
+        COUT_FONCTIONNEMENT,
+        FINANCEMENTS_SUGGESTIONS,
+        ACTEURS_OPTIONS,
+        ECHEANCES,
+        MAX_PROPOSITIONS_PAR_ELU: 3,
+        MAX_POINTS_PAR_THEME: 10,
+        getThemeById,
+        escapeHtml,
+        formatPortee
+    };
+})();
