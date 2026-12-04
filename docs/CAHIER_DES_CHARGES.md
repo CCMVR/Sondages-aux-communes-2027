@@ -28,10 +28,10 @@ Eau Assainissement, Environnement-Énergie, Enfance jeunesse et solidarité, Spo
 - **Dérogation par thématique** : possibilité de forcer individuellement une thématique en Étape 1, 2 ou 3 selon le calendrier de chaque commission.
 
 ### Étape 1 — Boîte à idées individuelle
-- **Identification** : clic sur la commune sur la carte SVG + Prénom et Nom (sauvegarde individuelle Supabase sans mot de passe).
+- **Identification fluide** : sélection sur la carte SVG et panneau d'identification glissant sur le même écran, avec **normalisation sans accents ni tirets** (`Frédéric` = `Frederic`, `Jean-Luc` = `Jean Luc`) pour éviter les doublons de profils.
+- **Navigation** : bascule **Constellation / Vue liste** mémorisée et **brouillon automatique** du formulaire 3 étapes en `localStorage`.
 - **Quota** : **0 à 3 propositions** actives par élu et par thématique, non modifiables/supprimables par l'élu après envoi.
-- **Mode aveugle par défaut** : l'élu ne voit que ses propres idées.
-- **Aperçu anti-doublon à la demande** : un bouton discret *« Voir les propositions des autres élus en temps réel pour éviter les doublons »* déplie le nuage territorial neutre/anonyme avec un bouton de soutien `👍 Moi aussi`.
+- **Mode aveugle par défaut + aide anti-doublon** : l'élu ne voit que ses propres idées, avec une **suggestion discrète** si l'intitulé saisi se rapproche d'une idée existante, et un bouton *« Voir les propositions des autres élus en temps réel pour éviter les doublons »*.
 
 ### Étape 2 — Consolidation en assemblée communale
 - **Catalogue unique neutre et anonyme** : toutes les idées actives du territoire (après fusion éventuelle des doublons par l'Admin) sont affichées **sans mention de l'auteur ni de la commune d'origine**.
@@ -42,6 +42,7 @@ Eau Assainissement, Environnement-Énergie, Enfance jeunesse et solidarité, Spo
 - **Double mode en séance** :
   - **Vote smartphone en direct** (lorsque l'Admin ouvre la session live sur une thématique, accessible via QR Code `#commission=<theme>` ou depuis la constellation) : vote `Pour` / `Contre` / `Abstention` par idée.
   - **Mode Animateur / Vidéoprojecteur (Admin)** : suivi temps réel des voix smartphones + saisie manuelle optionnelle + désignation du **Top 3 Commission** + remplissage de la **Grille d'analyse (page 35)** (Compétence CCMVR, Enjeux *Éthique / Ambition / Conviction / Exigence*, Cohérence financière, Décision, Indicateurs).
+- **Plan B Admin & Livret PDF** : l'Admin peut saisir/corriger le panier d'une commune (retour mairie par mail) et imprimer en 1 clic le **dossier complet Top 3 (Fiches Action slide 41)** d'une commission.
 
 ---
 

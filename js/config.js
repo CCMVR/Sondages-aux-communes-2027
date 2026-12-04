@@ -155,6 +155,68 @@ window.CCMVR_CONFIG = (function () {
         return 'Notre commune';
     }
 
+    const FR_STOPWORDS = new Set([
+        'les', 'des', 'une', 'pour', 'avec', 'dans', 'sur', 'par', 'aux', 'qui', 'que',
+        'est', 'sont', 'etre', 'avoir', 'faire', 'plus', 'moins', 'tout', 'tous', 'toute',
+        'toutes', 'cette', 'ces', 'son', 'ses', 'leur', 'leurs', 'nos', 'vos', 'notre',
+        'votre', 'commune', 'communes', 'territoire', 'ccmvr', 'action', 'projet', 'mise',
+        'place', 'entre', 'afin', 'vers', 'chez', 'sans', 'sous', 'bien', 'tres'
+    ]);
+
+    function normalizeForMatch(str) {
+        return String(str || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/œ/gi, 'oe')
+            .replace(/æ/gi, 'ae')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, ' ')
+            .trim();
+    }
+
+    function tokenizeFrench(str) {
+        const norm = normalizeForMatch(str);
+        if (!norm) return new Set();
+        const tokens = norm.split(/\s+/).filter(w => w.length >= 3 && !FR_STOPWORDS.has(w));
+        return new Set(tokens);
+    }
+
+    function jaccardSet(setA, setB) {
+        if (!setA.size || !setB.size) return 0;
+        let inter = 0;
+        setA.forEach(t => { if (setB.has(t)) inter++; });
+        if (inter === 0) return 0;
+        const union = setA.size + setB.size - inter;
+        return inter / union;
+    }
+
+    function computeSimilarity(propA, propB) {
+        const titleA = tokenizeFrench(propA.intitule || '');
+        const titleB = tokenizeFrench(propB.intitule || '');
+        const descA = tokenizeFrench(`${propA.intitule || ''} ${propA.description || ''}`);
+        const descB = tokenizeFrench(`${propB.intitule || ''} ${propB.description || ''}`);
+        const simTitle = jaccardSet(titleA, titleB);
+        const simDesc = jaccardSet(descA, descB);
+        return Math.round(((simTitle * 2 + simDesc) / 3) * 100);
+    }
+
+    function parseBesoinPublics(str) {
+        const raw = String(str || '').trim();
+        const m = raw.match(/^Public\s*:\s*(.+?)\s*\|\s*Besoin\s*:\s*(.+?)(?:\s+—\s+(.+))?$/);
+        if (m) {
+            return {
+                publicCible: m[1].trim(),
+                typeBesoin: m[2].trim(),
+                precision: (m[3] || '').trim()
+            };
+        }
+        return {
+            publicCible: 'Saisie libre (antérieure)',
+            typeBesoin: 'Saisie libre (antérieure)',
+            precision: raw
+        };
+    }
+
     return {
         SUPABASE_URL,
         SUPABASE_KEY,
@@ -175,6 +237,10 @@ window.CCMVR_CONFIG = (function () {
         MAX_PANIER_COMMUNE: 3,
         getThemeById,
         escapeHtml,
-        formatPortee
+        formatPortee,
+        normalizeForMatch,
+        tokenizeFrench,
+        computeSimilarity,
+        parseBesoinPublics
     };
 })();

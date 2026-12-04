@@ -22,11 +22,14 @@ window.CCMVR_ADMIN = (function () {
         rankMode: 'soutiens', // 'soutiens' | 'communes'
         dbSubtab: 'props',
         mergeSelection: new Set(),
+        adminBasketIds: [],
         commissionPollTimer: null,
         commQrInstance: null,
         filters: {
             commune: '',
             thematique: '',
+            publicCible: '',
+            typeBesoin: '',
             echeance: '',
             invest: '',
             portee: '',
@@ -79,9 +82,12 @@ window.CCMVR_ADMIN = (function () {
             const paniers = paniersByProp[p.id] || [];
             const vc = votesCommByProp[p.id] || { pour: 0, contre: 0, abstention: 0 };
             const arb = arbByProp[p.id] || null;
+            const parsedQ3 = CFG.parseBesoinPublics(p.besoin_publics);
             return {
                 ...p,
                 statut: p.statut || 'active',
+                publicCible: parsedQ3.publicCible,
+                typeBesoin: parsedQ3.typeBesoin,
                 soutiensCount: soutiensByProp[p.id] || 0,
                 communesSoutienList: paniers.map(x => `${x.commune} (#${x.rang})`),
                 communesNames: paniers.map(x => x.commune),
@@ -101,6 +107,8 @@ window.CCMVR_ADMIN = (function () {
             if (f.statut && p.statut !== f.statut) return false;
             if (f.commune && p.commune !== f.commune && !p.communesNames.includes(f.commune)) return false;
             if (f.thematique && p.thematique !== f.thematique) return false;
+            if (f.publicCible && p.publicCible !== f.publicCible) return false;
+            if (f.typeBesoin && p.typeBesoin !== f.typeBesoin) return false;
             if (f.echeance && p.echeance !== f.echeance) return false;
             if (f.invest && p.cout_investissement !== f.invest) return false;
             if (f.portee && p.portee_communes !== f.portee) return false;
@@ -166,9 +174,24 @@ window.CCMVR_ADMIN = (function () {
         };
         fill('adm-filter-commune', CFG.COMMUNES.map(c => ({ v: c, l: c })), 'Toutes communes (14)');
         fill('adm-filter-theme', CFG.THEMATIQUES.map(t => ({ v: t.id, l: `${t.icon} ${t.label}` })), 'Toutes thématiques (12)');
+
+        const publicVals = Array.from(new Set(adm.enriched.map(p => p.publicCible))).filter(Boolean).sort();
+        const besoinVals = Array.from(new Set(adm.enriched.map(p => p.typeBesoin))).filter(Boolean).sort();
+        fill('adm-filter-public', publicVals.map(v => ({ v, l: v })), 'Tous publics (Q3)');
+        fill('adm-filter-besoin', besoinVals.map(v => ({ v, l: v })), 'Tous besoins (Q3)');
+
         fill('adm-filter-echeance', CFG.ECHEANCES.map(e => ({ v: e.value, l: e.value })), 'Toutes échéances');
         fill('adm-filter-invest', CFG.COUT_INVESTISSEMENT.map(i => ({ v: i.value, l: i.label })), 'Tous coûts invest.');
         fill('adm-filter-portee', CFG.PORTEE_OPTIONS.map(p => ({ v: p.value, l: p.label })), 'Toutes portées');
+
+        const basketC = document.getElementById('adm-basket-commune');
+        const basketT = document.getElementById('adm-basket-theme');
+        if (basketC && !basketC.options.length) {
+            basketC.innerHTML = CFG.COMMUNES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+        }
+        if (basketT && !basketT.options.length) {
+            basketT.innerHTML = CFG.THEMATIQUES.map(t => `<option value="${escapeHtml(t.id)}">${t.icon} ${escapeHtml(t.label)}</option>`).join('');
+        }
 
         const commSel = document.getElementById('adm-comm-theme-select');
         if (commSel && !commSel.options.length) {
@@ -369,10 +392,78 @@ window.CCMVR_ADMIN = (function () {
         }));
     }
 
-    // --- 3. Catalogue & Fusion doublons ---
+    // --- 3. Catalogue & Fusion doublons (détection locale automatique) ---
+    function detectDuplicatePairs() {
+        const actives = adm.enriched.filter(p => p.statut === 'active' && (!adm.filters.thematique || p.thematique === adm.filters.thematique));
+        const byTheme = {};
+        actives.forEach(p => {
+            if (!byTheme[p.thematique]) byTheme[p.thematique] = [];
+            byTheme[p.thematique].push(p);
+        });
+        const pairs = [];
+        Object.entries(byTheme).forEach(([thId, list]) => {
+            for (let i = 0; i < list.length; i++) {
+                for (let j = i + 1; j < list.length; j++) {
+                    const score = CFG.computeSimilarity(list[i], list[j]);
+                    if (score >= 32) {
+                        pairs.push({ a: list[i], b: list[j], score, themeId: thId });
+                    }
+                }
+            }
+        });
+        return pairs.sort((x, y) => y.score - x.score).slice(0, 8);
+    }
+
+    function renderDuplicateAlerts() {
+        const wrap = document.getElementById('adm-dup-alerts');
+        if (!wrap) return;
+        const pairs = detectDuplicatePairs();
+        if (pairs.length === 0) {
+            wrap.classList.add('hidden');
+            wrap.innerHTML = '';
+            return;
+        }
+        wrap.classList.remove('hidden');
+        wrap.innerHTML = `
+            <div class="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <div class="text-xs sm:text-sm font-extrabold text-ccmvr_indigo">⚡ ${pairs.length} doublon(s) potentiel(s) détecté(s) automatiquement</div>
+                    <span class="text-[11px] text-slate-500">Analyse lexicale locale</span>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    ${pairs.map(pr => {
+                        const th = CFG.getThemeById(pr.themeId);
+                        return `
+                            <div class="p-3 rounded-xl bg-white border border-indigo-100 flex items-center justify-between gap-2 text-xs">
+                                <div class="min-w-0">
+                                    <div class="font-bold text-amber-700">${th.icon} ${escapeHtml(th.shortLabel)} · Similarité ${pr.score}%</div>
+                                    <div class="font-semibold text-slate-900 truncate">1. ${escapeHtml(pr.a.intitule)} <span class="text-slate-400">(${escapeHtml(pr.a.commune)})</span></div>
+                                    <div class="font-semibold text-slate-900 truncate">2. ${escapeHtml(pr.b.intitule)} <span class="text-slate-400">(${escapeHtml(pr.b.commune)})</span></div>
+                                </div>
+                                <button type="button" data-quick-merge-a="${escapeHtml(pr.a.id)}" data-quick-merge-b="${escapeHtml(pr.b.id)}"
+                                    class="px-3 py-1.5 rounded-lg bg-ccmvr_indigo text-white font-bold shrink-0 hover:bg-indigo-800">
+                                    🔗 Fusionner
+                                </button>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            </div>
+        `;
+        wrap.querySelectorAll('[data-quick-merge-a]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                adm.mergeSelection = new Set([btn.getAttribute('data-quick-merge-a'), btn.getAttribute('data-quick-merge-b')]);
+                renderCatalogue();
+                openMergeModal();
+            });
+        });
+    }
+
     function renderCatalogue() {
         document.getElementById('adm-props-wrap').classList.toggle('hidden', adm.dbSubtab !== 'props');
         document.getElementById('adm-elus-wrap').classList.toggle('hidden', adm.dbSubtab !== 'elus');
+
+        renderDuplicateAlerts();
 
         const mergeBar = document.getElementById('adm-merge-bar');
         const selCount = adm.mergeSelection.size;
@@ -542,6 +633,115 @@ window.CCMVR_ADMIN = (function () {
                     </div>
                 `;
             }).filter(Boolean).join('') || '<div class="text-center py-10 text-slate-400">Aucun panier communal enregistré pour cette sélection.</div>';
+        }
+    }
+
+    // --- 4bis. Saisie / Correction Panier Communal côté Admin (Plan B mairie par mail) ---
+    function openAdminBasketModal() {
+        if (adm.filters.commune) document.getElementById('adm-basket-commune').value = adm.filters.commune;
+        if (adm.filters.thematique) document.getElementById('adm-basket-theme').value = adm.filters.thematique;
+        loadAdminBasketDraft();
+        document.getElementById('admin-basket-modal').classList.add('active');
+    }
+
+    function loadAdminBasketDraft() {
+        const c = document.getElementById('adm-basket-commune').value;
+        const t = document.getElementById('adm-basket-theme').value;
+        const existing = adm.raw.paniers_communes
+            .filter(b => b.commune === c && b.thematique === t)
+            .sort((a, b) => a.rang - b.rang);
+        adm.adminBasketIds = existing.map(b => b.proposition_id);
+        if (existing[0] && existing[0].valide_par) {
+            document.getElementById('adm-basket-valide-par').value = existing[0].valide_par;
+        } else {
+            document.getElementById('adm-basket-valide-par').value = 'Saisie Admin (retour mairie)';
+        }
+        renderAdminBasketModal();
+    }
+
+    function renderAdminBasketModal() {
+        const t = document.getElementById('adm-basket-theme').value;
+        document.getElementById('adm-basket-count').textContent = adm.adminBasketIds.length;
+        const selEl = document.getElementById('adm-basket-selected');
+        if (adm.adminBasketIds.length === 0) {
+            selEl.innerHTML = '<div class="text-xs text-slate-400 italic">Aucune proposition dans ce panier.</div>';
+        } else {
+            selEl.innerHTML = adm.adminBasketIds.map((pid, idx) => {
+                const p = adm.enriched.find(x => x.id === pid);
+                return `
+                    <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-amber-200 text-xs">
+                        <div class="font-bold text-slate-900 truncate">#${idx + 1} · ${escapeHtml(p ? p.intitule : pid)}</div>
+                        <div class="flex gap-1 shrink-0">
+                            ${idx > 0 ? `<button type="button" data-ab-up="${idx}" class="px-2 py-0.5 rounded bg-slate-100 font-bold">↑</button>` : ''}
+                            ${idx < adm.adminBasketIds.length - 1 ? `<button type="button" data-ab-down="${idx}" class="px-2 py-0.5 rounded bg-slate-100 font-bold">↓</button>` : ''}
+                            <button type="button" data-ab-rem="${escapeHtml(pid)}" class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-bold">✕</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            selEl.querySelectorAll('[data-ab-up]').forEach(b => b.addEventListener('click', () => {
+                const i = Number(b.getAttribute('data-ab-up'));
+                [adm.adminBasketIds[i - 1], adm.adminBasketIds[i]] = [adm.adminBasketIds[i], adm.adminBasketIds[i - 1]];
+                renderAdminBasketModal();
+            }));
+            selEl.querySelectorAll('[data-ab-down]').forEach(b => b.addEventListener('click', () => {
+                const i = Number(b.getAttribute('data-ab-down'));
+                [adm.adminBasketIds[i + 1], adm.adminBasketIds[i]] = [adm.adminBasketIds[i], adm.adminBasketIds[i + 1]];
+                renderAdminBasketModal();
+            }));
+            selEl.querySelectorAll('[data-ab-rem]').forEach(b => b.addEventListener('click', () => {
+                const pid = b.getAttribute('data-ab-rem');
+                adm.adminBasketIds = adm.adminBasketIds.filter(x => x !== pid);
+                renderAdminBasketModal();
+            }));
+        }
+
+        const actives = adm.enriched
+            .filter(p => p.thematique === t && p.statut === 'active')
+            .sort((a, b) => b.communesCount - a.communesCount || a.intitule.localeCompare(b.intitule));
+        const catEl = document.getElementById('adm-basket-catalog');
+        catEl.innerHTML = actives.map(p => {
+            const inB = adm.adminBasketIds.includes(p.id);
+            return `
+                <div class="p-2.5 rounded-xl border ${inB ? 'border-amber-400 bg-amber-50/40' : 'border-slate-200 bg-white'} flex items-center justify-between gap-2 text-xs">
+                    <div class="min-w-0">
+                        <div class="font-bold text-slate-900 truncate">${escapeHtml(p.intitule)}</div>
+                        <div class="text-[11px] text-slate-500">${escapeHtml(p.commune)} · ${p.communesCount} soutien(s)</div>
+                    </div>
+                    <button type="button" data-ab-toggle="${escapeHtml(p.id)}"
+                        class="px-3 py-1 rounded-lg font-bold shrink-0 ${inB ? 'bg-amber-200 text-amber-950' : 'bg-indigo-900 text-white'}">
+                        ${inB ? 'Retirer' : '+ Ajouter'}
+                    </button>
+                </div>
+            `;
+        }).join('') || '<div class="text-xs text-slate-400 italic">Aucune proposition active sur cette thématique.</div>';
+
+        catEl.querySelectorAll('[data-ab-toggle]').forEach(btn => btn.addEventListener('click', () => {
+            const pid = btn.getAttribute('data-ab-toggle');
+            if (adm.adminBasketIds.includes(pid)) {
+                adm.adminBasketIds = adm.adminBasketIds.filter(x => x !== pid);
+            } else {
+                if (adm.adminBasketIds.length >= 3) {
+                    window.CCMVR_APP.showToast('Maximum 3 propositions par panier communal.', 'warning');
+                    return;
+                }
+                adm.adminBasketIds = [...adm.adminBasketIds, pid];
+            }
+            renderAdminBasketModal();
+        }));
+    }
+
+    async function saveAdminBasketModal() {
+        const c = document.getElementById('adm-basket-commune').value;
+        const t = document.getElementById('adm-basket-theme').value;
+        const vp = document.getElementById('adm-basket-valide-par').value.trim() || 'Saisie Admin';
+        try {
+            await API.saveCommuneBasketAdmin(c, t, adm.adminBasketIds, vp);
+            document.getElementById('admin-basket-modal').classList.remove('active');
+            window.CCMVR_APP.showToast(`Panier de ${c} enregistré (${adm.adminBasketIds.length}/3).`, 'success');
+            await loadData();
+        } catch (err) {
+            window.CCMVR_APP.showToast(err.message, 'error');
         }
     }
 
@@ -816,6 +1016,34 @@ window.CCMVR_ADMIN = (function () {
             },
             options: { responsive: true, plugins: { legend: { display: false } } }
         });
+
+        // 7. Q3 Public cible
+        destroyChart('publics');
+        const pubCounts = {};
+        items.forEach(p => { pubCounts[p.publicCible] = (pubCounts[p.publicCible] || 0) + 1; });
+        const pubSorted = Object.entries(pubCounts).sort((a, b) => b[1] - a[1]);
+        adm.charts.publics = new window.Chart(document.getElementById('chart-publics'), {
+            type: 'bar',
+            data: {
+                labels: pubSorted.map(x => x[0]),
+                datasets: [{ label: 'Propositions', data: pubSorted.map(x => x[1]), backgroundColor: '#EA8E00', borderRadius: 6 }]
+            },
+            options: { indexAxis: 'y', responsive: true, plugins: { legend: { display: false } } }
+        });
+
+        // 8. Q3 Type de besoin
+        destroyChart('besoins');
+        const besCounts = {};
+        items.forEach(p => { besCounts[p.typeBesoin] = (besCounts[p.typeBesoin] || 0) + 1; });
+        const besSorted = Object.entries(besCounts).sort((a, b) => b[1] - a[1]);
+        adm.charts.besoins = new window.Chart(document.getElementById('chart-besoins'), {
+            type: 'bar',
+            data: {
+                labels: besSorted.map(x => x[0]),
+                datasets: [{ label: 'Propositions', data: besSorted.map(x => x[1]), backgroundColor: '#42396B', borderRadius: 6 }]
+            },
+            options: { indexAxis: 'y', responsive: true, plugins: { legend: { display: false } } }
+        });
     }
 
     function renderRadarChart() {
@@ -885,15 +1113,14 @@ window.CCMVR_ADMIN = (function () {
         }
     }
 
-    function printFicheAction(id) {
-        const p = adm.enriched.find(x => x.id === id);
-        if (!p) return;
+    function buildFicheHtml(p, indexLabel = '') {
         const th = CFG.getThemeById(p.thematique);
-        document.getElementById('print-fiche-container').innerHTML = `
+        const arb = p.arbitrage || {};
+        return `
             <div style="font-family: Inter, sans-serif; color: #1e293b; max-width: 780px; margin: 0 auto;">
-                <div style="display:flex; justify-content:space-between; align-items:center; border-bottom: 3px solid #42396B; padding-bottom: 12px; margin-bottom: 20px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; border-bottom: 3px solid #42396B; padding-bottom: 12px; margin-bottom: 18px;">
                     <div>
-                        <div style="font-size:11px; text-transform:uppercase; letter-spacing:1px; color:#EA8E00; font-weight:700;">Plan-guide du mandat 2026–2032 · CCMVR</div>
+                        <div style="font-size:11px; text-transform:uppercase; letter-spacing:1px; color:#EA8E00; font-weight:700;">Plan-guide du mandat 2026–2032 · CCMVR ${indexLabel ? `· ${escapeHtml(indexLabel)}` : ''}</div>
                         <h1 style="font-size:22px; font-weight:800; color:#42396B; margin:4px 0 0;">Fiche Action Projet</h1>
                     </div>
                     <div style="text-align:right; font-size:12px;">
@@ -913,10 +1140,76 @@ window.CCMVR_ADMIN = (function () {
                     <tr><td style="padding:8px; border:1px solid #cbd5e1; background:#f8fafc;"><strong>Échéance</strong></td><td style="padding:8px; border:1px solid #cbd5e1;">${escapeHtml(p.echeance)}</td></tr>
                     <tr><td style="padding:8px; border:1px solid #cbd5e1; background:#f8fafc;"><strong>4. Coûts estimés</strong></td><td style="padding:8px; border:1px solid #cbd5e1;">Invest. : ${escapeHtml(p.cout_investissement)} · Fonct. : ${escapeHtml(p.cout_fonctionnement)}</td></tr>
                     <tr><td style="padding:8px; border:1px solid #cbd5e1; background:#f8fafc;"><strong>Financements</strong></td><td style="padding:8px; border:1px solid #cbd5e1;">${escapeHtml(p.financements || 'À définir')}</td></tr>
-                    <tr><td style="padding:8px; border:1px solid #cbd5e1; background:#f8fafc;"><strong>5. Indicateurs</strong></td><td style="padding:8px; border:1px solid #cbd5e1;">${escapeHtml((p.arbitrage && p.arbitrage.indicateurs_valides) || p.indicateurs || 'À définir')}</td></tr>
+                    <tr><td style="padding:8px; border:1px solid #cbd5e1; background:#f8fafc;"><strong>5. Indicateurs</strong></td><td style="padding:8px; border:1px solid #cbd5e1;">${escapeHtml(arb.indicateurs_valides || p.indicateurs || 'À définir')}</td></tr>
+                    ${arb.decision ? `<tr><td style="padding:8px; border:1px solid #cbd5e1; background:#f8fafc;"><strong>Décision & Enjeux</strong></td><td style="padding:8px; border:1px solid #cbd5e1;">${escapeHtml(arb.decision)}${(arb.enjeux_servis || []).length ? ` · Enjeux : ${escapeHtml(arb.enjeux_servis.join(', '))}` : ''}</td></tr>` : ''}
                 </table>
             </div>
         `;
+    }
+
+    function printFicheAction(id) {
+        const p = adm.enriched.find(x => x.id === id);
+        if (!p) return;
+        document.getElementById('print-fiche-container').innerHTML = buildFicheHtml(p);
+        window.print();
+    }
+
+    function printCommissionDossierTop3() {
+        const themeId = document.getElementById('adm-comm-theme-select').value || adm.filters.thematique || CFG.THEMATIQUES[0].id;
+        const th = CFG.getThemeById(themeId);
+        const candidates = adm.enriched
+            .filter(p => p.thematique === themeId && p.statut === 'active')
+            .sort((a, b) => b.communesCount - a.communesCount || b.rang1Count - a.rang1Count || b.soutiensCount - a.soutiensCount);
+
+        let top3 = candidates.filter(p => p.arbitrage && p.arbitrage.retenue_top3);
+        const isProvisoire = top3.length === 0;
+        if (isProvisoire) top3 = candidates.slice(0, 3);
+
+        if (top3.length === 0) {
+            window.CCMVR_APP.showToast('Aucune proposition disponible pour cette thématique.', 'warning');
+            return;
+        }
+
+        const coverHtml = `
+            <div style="font-family: Inter, sans-serif; color: #1e293b; max-width: 780px; margin: 0 auto; padding-top: 24px;">
+                <div style="border-left: 6px solid #42396B; padding-left: 16px; margin-bottom: 24px;">
+                    <div style="font-size:12px; font-weight:800; color:#EA8E00; text-transform:uppercase; letter-spacing:1px;">Plan-guide du mandat 2026–2032 · CCMVR</div>
+                    <h1 style="font-size:28px; font-weight:800; color:#42396B; margin:6px 0;">Dossier Commission — Top ${top3.length} Actions</h1>
+                    <div style="font-size:16px; font-weight:700; color:#334155;">${escapeHtml(th.label)} ${isProvisoire ? '· (Pré-sélection provisoire)' : '· (Validé en commission)'}</div>
+                </div>
+                <p style="font-size:13px; color:#475569; margin-bottom:20px;">Édité le ${new Date().toLocaleDateString('fr-FR')} · ${candidates.length} idée(s) étudiée(s) sur cette thématique.</p>
+                <table style="width:100%; border-collapse:collapse; font-size:13px;">
+                    <thead>
+                        <tr style="background:#42396B; color:#fff;">
+                            <th style="padding:8px; text-align:left;">#</th>
+                            <th style="padding:8px; text-align:left;">Action</th>
+                            <th style="padding:8px; text-align:left;">Soutiens</th>
+                            <th style="padding:8px; text-align:left;">Investissement</th>
+                            <th style="padding:8px; text-align:left;">Échéance</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${top3.map((p, idx) => `
+                            <tr>
+                                <td style="padding:8px; border:1px solid #cbd5e1; font-weight:800;">#${idx + 1}</td>
+                                <td style="padding:8px; border:1px solid #cbd5e1; font-weight:700;">${escapeHtml(p.intitule)}</td>
+                                <td style="padding:8px; border:1px solid #cbd5e1;">${p.communesCount} comm.</td>
+                                <td style="padding:8px; border:1px solid #cbd5e1;">${escapeHtml(p.cout_investissement)}</td>
+                                <td style="padding:8px; border:1px solid #cbd5e1;">${escapeHtml(p.echeance)}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+        `;
+
+        const pagesHtml = top3.map((p, idx) => `
+            <div class="print-page-break">
+                ${buildFicheHtml(p, `Action retenue #${idx + 1}`)}
+            </div>
+        `).join('');
+
+        document.getElementById('print-fiche-container').innerHTML = coverHtml + pagesHtml;
         window.print();
     }
 
@@ -939,14 +1232,16 @@ window.CCMVR_ADMIN = (function () {
         const headers = [
             'Statut', 'Fusionnee_Dans_ID', 'Thematique', 'Commune_Origine', 'Elu_Auteur',
             'Nb_Communes_Soutien', 'Liste_Communes_Paniers', 'Soutiens_P1', 'Top3_Commission',
-            'Intitule', 'Description', 'Besoin_Publics', 'Portee', 'Communes_Concernees',
-            'Cout_Investissement', 'Cout_Fonctionnement', 'Financements', 'Acteurs', 'Echeance', 'Indicateurs'
+            'Intitule', 'Description', 'Public_Cible', 'Type_Besoin', 'Besoin_Publics_Complet',
+            'Portee', 'Communes_Concernees', 'Cout_Investissement', 'Cout_Fonctionnement',
+            'Financements', 'Acteurs', 'Echeance', 'Indicateurs'
         ];
         const rows = adm.filtered.map(p => [
             p.statut, p.merged_into_id || '', CFG.getThemeById(p.thematique).label, p.commune, p.auteur_nom,
             p.communesCount, p.communesSoutienList.join(' | '), p.soutiensCount, (p.arbitrage && p.arbitrage.retenue_top3) ? 'Oui' : 'Non',
-            p.intitule, p.description, p.besoin_publics, p.portee_communes, (p.communes_concernees || []).join(', '),
-            p.cout_investissement, p.cout_fonctionnement, p.financements, (p.acteurs_associer || []).join(', '), p.echeance, p.indicateurs
+            p.intitule, p.description, p.publicCible, p.typeBesoin, p.besoin_publics,
+            p.portee_communes, (p.communes_concernees || []).join(', '), p.cout_investissement, p.cout_fonctionnement,
+            p.financements, (p.acteurs_associer || []).join(', '), p.echeance, p.indicateurs
         ]);
         downloadCsv(`Export_Catalogue_CCMVR_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
     }
@@ -1016,14 +1311,16 @@ window.CCMVR_ADMIN = (function () {
         const bindF = (id, key) => document.getElementById(id).addEventListener('change', e => { adm.filters[key] = e.target.value; applyFilters(); });
         bindF('adm-filter-commune', 'commune');
         bindF('adm-filter-theme', 'thematique');
+        bindF('adm-filter-public', 'publicCible');
+        bindF('adm-filter-besoin', 'typeBesoin');
         bindF('adm-filter-echeance', 'echeance');
         bindF('adm-filter-invest', 'invest');
         bindF('adm-filter-portee', 'portee');
         bindF('adm-filter-statut', 'statut');
         document.getElementById('adm-filter-search').addEventListener('input', e => { adm.filters.search = e.target.value; applyFilters(); });
         document.getElementById('btn-adm-reset-filters').addEventListener('click', () => {
-            adm.filters = { commune: '', thematique: '', echeance: '', invest: '', portee: '', statut: 'active', search: '' };
-            ['adm-filter-commune', 'adm-filter-theme', 'adm-filter-echeance', 'adm-filter-invest', 'adm-filter-portee', 'adm-filter-search'].forEach(id => { document.getElementById(id).value = ''; });
+            adm.filters = { commune: '', thematique: '', publicCible: '', typeBesoin: '', echeance: '', invest: '', portee: '', statut: 'active', search: '' };
+            ['adm-filter-commune', 'adm-filter-theme', 'adm-filter-public', 'adm-filter-besoin', 'adm-filter-echeance', 'adm-filter-invest', 'adm-filter-portee', 'adm-filter-search'].forEach(id => { document.getElementById(id).value = ''; });
             document.getElementById('adm-filter-statut').value = 'active';
             applyFilters();
         });
@@ -1066,9 +1363,14 @@ window.CCMVR_ADMIN = (function () {
         document.getElementById('btn-close-merge-modal').addEventListener('click', () => document.getElementById('admin-merge-modal').classList.remove('active'));
         document.getElementById('btn-confirm-merge').addEventListener('click', confirmMerge);
 
-        // Classement
+        // Classement & Saisie Panier Admin
         document.getElementById('adm-rank-mode-soutiens').addEventListener('click', () => { adm.rankMode = 'soutiens'; renderClassement(); });
         document.getElementById('adm-rank-mode-communes').addEventListener('click', () => { adm.rankMode = 'communes'; renderClassement(); });
+        document.getElementById('btn-open-admin-basket').addEventListener('click', openAdminBasketModal);
+        document.getElementById('btn-close-admin-basket').addEventListener('click', () => document.getElementById('admin-basket-modal').classList.remove('active'));
+        document.getElementById('adm-basket-commune').addEventListener('change', loadAdminBasketDraft);
+        document.getElementById('adm-basket-theme').addEventListener('change', loadAdminBasketDraft);
+        document.getElementById('btn-save-admin-basket').addEventListener('click', saveAdminBasketModal);
 
         // Commission
         document.getElementById('adm-comm-theme-select').addEventListener('change', renderCommissionConsole);
@@ -1086,6 +1388,7 @@ window.CCMVR_ADMIN = (function () {
             const wrap = document.getElementById('adm-comm-panel-wrap');
             wrap.classList.toggle('projector-fullscreen');
         });
+        document.getElementById('btn-comm-print-top3').addEventListener('click', printCommissionDossierTop3);
 
         // Radar & Edit
         document.getElementById('adm-radar-commune').addEventListener('change', renderRadarChart);
@@ -1097,6 +1400,7 @@ window.CCMVR_ADMIN = (function () {
         document.getElementById('btn-exp-grille').addEventListener('click', exportGrilleCommissionCsv);
         document.getElementById('btn-exp-paniers').addEventListener('click', exportPaniersCsv);
         document.getElementById('btn-exp-matrix').addEventListener('click', exportMatrixCsv);
+        document.getElementById('btn-exp-dossier-top3').addEventListener('click', printCommissionDossierTop3);
     }
 
     return { init };

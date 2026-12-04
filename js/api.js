@@ -231,6 +231,15 @@ window.CCMVR_API = (function () {
         return data;
     }
 
+    async function saveCommuneBasketAdmin(commune, thematique, propositionIds, validePar) {
+        return await callRpc('mandat2027_admin_save_commune_basket', {
+            p_commune: commune,
+            p_thematique: thematique,
+            p_proposition_ids: propositionIds,
+            p_valide_par: validePar || 'Saisie Admin'
+        });
+    }
+
     return {
         getPhasesState,
         getElusCommune,
@@ -252,6 +261,7 @@ window.CCMVR_API = (function () {
         restorePropositionAdmin,
         updatePropositionAdmin,
         deletePropositionAdmin,
-        upsertArbitrageAdmin
+        upsertArbitrageAdmin,
+        saveCommuneBasketAdmin
     };
 })();

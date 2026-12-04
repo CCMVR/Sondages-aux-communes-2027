@@ -6,6 +6,7 @@ window.CCMVR_APP = (function () {
     const { escapeHtml } = CFG;
 
     const STORAGE_KEY = 'ccmvr_mandat2027_session_v2';
+    const VIEW_MODE_KEY = 'ccmvr_themes_view_mode_v1';
 
     const state = {
         commune: '',
@@ -13,6 +14,7 @@ window.CCMVR_APP = (function () {
         phasesState: null, // { mode_pilotage, phase_globale, date_debut_phase2, date_debut_phase3, effective_phases, commission_live_theme, commission_live_open }
         overviewByTheme: {},
         currentTheme: null,
+        themesViewMode: localStorage.getItem(VIEW_MODE_KEY) || 'constellation',
         deepLinkCommissionTheme: null,
         p1Mine: [],
         p1CuriousOpen: false,
@@ -23,6 +25,7 @@ window.CCMVR_APP = (function () {
         detailProp: null,
         propDraft: resetDraftObject(),
         propStep: 1,
+        dupCheckTimer: null,
         qrInstanceMain: null,
         qrInstanceModal: null
     };
@@ -155,13 +158,53 @@ window.CCMVR_APP = (function () {
     }
 
     async function loadPublicPhasesState() {
+        renderAccueilTimeline();
         try {
             state.phasesState = await API.getPhasesState();
             renderAccueilPhaseBanner();
+            renderAccueilTimeline();
         } catch (err) {
-            // Silencieux tant que le SQL v2 n'est pas exécuté, on affichera l'info si l'utilisateur démarre
             console.warn(err.message);
         }
+    }
+
+    function renderAccueilTimeline() {
+        const el = document.getElementById('accueil-timeline');
+        if (!el) return;
+        const ps = state.phasesState || { phase_globale: 1, mode_pilotage: 'manuel' };
+        const activePhase = Number(ps.phase_globale || 1);
+        const fmt = d => d ? new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' }) : '';
+        const steps = [
+            { num: 1, label: 'Boîte à idées', sub: '0 à 3 idées individuelles' },
+            { num: 2, label: 'Panier commune', sub: ps.mode_pilotage === 'dates' && ps.date_debut_phase2 ? `Dès le ${fmt(ps.date_debut_phase2)}` : '3 choix par thématique' },
+            { num: 3, label: 'Commission EPCI', sub: ps.mode_pilotage === 'dates' && ps.date_debut_phase3 ? `Dès le ${fmt(ps.date_debut_phase3)}` : 'Top 3 & grille d’analyse' }
+        ];
+        el.innerHTML = steps.map(s => {
+            const done = s.num < activePhase;
+            const current = s.num === activePhase;
+            const cardCls = current
+                ? 'bg-white border-2 border-ccmvr_orange shadow-md'
+                : done
+                    ? 'bg-emerald-50/80 border border-emerald-200'
+                    : 'bg-white/60 border border-slate-200 opacity-75';
+            const dotCls = current
+                ? 'bg-ccmvr_orange text-white active-pulse'
+                : done
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-slate-200 text-slate-600';
+            return `
+                <div class="p-3 rounded-2xl ${cardCls} flex items-center gap-3 transition-all">
+                    <div class="timeline-step-dot ${dotCls}">${done ? '✓' : s.num}</div>
+                    <div class="min-w-0">
+                        <div class="text-xs font-extrabold text-slate-900 truncate flex items-center gap-1.5">
+                            ${escapeHtml(s.label)}
+                            ${current ? '<span class="text-[9px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 uppercase">En cours</span>' : ''}
+                        </div>
+                        <div class="text-[11px] text-slate-500 truncate">${escapeHtml(s.sub)}</div>
+                    </div>
+                </div>
+            `;
+        }).join('');
     }
 
     function renderAccueilPhaseBanner() {
@@ -228,7 +271,7 @@ window.CCMVR_APP = (function () {
         a.click();
     }
 
-    // --- Étape 1 : Sélection commune sur carte SVG ---
+    // --- Étape 1+2 fusionnées : Sélection commune sur carte SVG + Identification inline ---
     function renderCommuneSelector() {
         MAP_UI.render(document.getElementById('commune-map-container'), {
             mode: 'select',
@@ -238,19 +281,25 @@ window.CCMVR_APP = (function () {
         const gridEl = document.getElementById('commune-pills-grid');
         gridEl.innerHTML = CFG.COMMUNES.map(c => `
             <button type="button" data-pick-commune="${escapeHtml(c)}"
-                class="pill-toggle ${c === state.commune ? 'selected' : ''} justify-center text-xs sm:text-sm py-2">
+                class="pill-toggle ${c === state.commune ? 'selected' : ''} justify-center text-xs py-1.5">
                 ${escapeHtml(c)}
             </button>
         `).join('');
         gridEl.querySelectorAll('[data-pick-commune]').forEach(btn => {
             btn.addEventListener('click', () => selectCommune(btn.getAttribute('data-pick-commune')));
         });
-        const bar = document.getElementById('selected-commune-bar');
+
+        const placeholder = document.getElementById('elu-placeholder-panel');
+        const inlinePanel = document.getElementById('elu-inline-panel');
         if (state.commune) {
-            bar.classList.remove('hidden');
-            document.getElementById('selected-commune-label').textContent = state.commune;
+            placeholder.classList.add('hidden');
+            inlinePanel.classList.remove('hidden');
+            inlinePanel.classList.remove('slide-in-panel');
+            void inlinePanel.offsetWidth;
+            inlinePanel.classList.add('slide-in-panel');
         } else {
-            bar.classList.add('hidden');
+            placeholder.classList.remove('hidden');
+            inlinePanel.classList.add('hidden');
         }
     }
 
@@ -258,6 +307,11 @@ window.CCMVR_APP = (function () {
         state.commune = communeName;
         renderCommuneSelector();
         updateHeader();
+        loadElusForCommune();
+        if (window.innerWidth < 1024) {
+            const panel = document.getElementById('elu-inline-panel');
+            if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
     }
 
     // --- Étape 2 : Identification Élu ---
@@ -459,6 +513,81 @@ window.CCMVR_APP = (function () {
         stage.querySelectorAll('[data-open-theme]').forEach(btn => {
             btn.addEventListener('click', () => openThemeHub(btn.getAttribute('data-open-theme')));
         });
+
+        renderThemesList();
+        applyThemesViewMode();
+    }
+
+    function renderThemesList() {
+        const listStage = document.getElementById('themes-list-stage');
+        if (!listStage) return;
+        const liveTheme = state.phasesState && state.phasesState.commission_live_open
+            ? state.phasesState.commission_live_theme
+            : null;
+
+        listStage.innerHTML = CFG.THEMATIQUES.map(t => {
+            const st = state.overviewByTheme[t.id] || {
+                phase: getPhaseForTheme(t.id),
+                my_propositions_count: 0,
+                territory_propositions_count: 0,
+                commune_basket_count: 0,
+                commission_top3_count: 0
+            };
+            const isLive = liveTheme === t.id && st.phase === 3;
+            const contributed = (st.phase === 1 && st.my_propositions_count > 0)
+                || (st.phase === 2 && st.commune_basket_count > 0)
+                || (st.phase === 3 && st.commission_top3_count > 0);
+            const pMeta = CFG.PHASES_META[st.phase] || CFG.PHASES_META[1];
+            const infoText = st.phase === 1
+                ? `Mes idées : ${st.my_propositions_count}/3`
+                : st.phase === 2
+                    ? `Panier commune : ${st.commune_basket_count}/3 · ${st.territory_propositions_count} idées`
+                    : (st.commission_top3_count > 0 ? 'Top 3 Commission validé' : `Séance Commission (${st.territory_propositions_count} idées)`);
+
+            return `
+                <button type="button" data-list-open-theme="${escapeHtml(t.id)}"
+                    class="p-4 rounded-2xl bg-white border-2 ${contributed ? 'border-ccmvr_anis' : 'border-slate-200'} hover:border-ccmvr_indigo shadow-sm hover:shadow-md transition-all text-left flex items-center gap-3.5">
+                    <div class="w-11 h-11 rounded-xl bg-indigo-50 flex items-center justify-center text-2xl shrink-0">${t.icon}</div>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center justify-between gap-2 mb-0.5">
+                            <span class="text-[10px] px-2 py-0.5 rounded-full font-extrabold border ${isLive ? 'bg-rose-600 text-white border-rose-600 animate-pulse' : pMeta.badgeClass}">
+                                ${isLive ? '🔴 DIRECT' : pMeta.short}
+                            </span>
+                            ${contributed ? '<span class="text-xs font-extrabold text-emerald-600">✓</span>' : ''}
+                        </div>
+                        <div class="font-extrabold text-sm text-slate-900 truncate">${escapeHtml(t.label)}</div>
+                        <div class="text-xs text-slate-500 mt-0.5">${escapeHtml(infoText)}</div>
+                    </div>
+                </button>
+            `;
+        }).join('');
+
+        listStage.querySelectorAll('[data-list-open-theme]').forEach(btn => {
+            btn.addEventListener('click', () => openThemeHub(btn.getAttribute('data-list-open-theme')));
+        });
+    }
+
+    function applyThemesViewMode() {
+        const isList = state.themesViewMode === 'list';
+        document.getElementById('constellation-stage').classList.toggle('hidden', isList);
+        document.getElementById('themes-list-stage').classList.toggle('hidden', !isList);
+
+        const btnConst = document.getElementById('btn-view-constellation');
+        const btnList = document.getElementById('btn-view-list');
+        if (btnConst && btnList) {
+            btnConst.className = !isList
+                ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-ccmvr_indigo shadow-sm'
+                : 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-800';
+            btnList.className = isList
+                ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-ccmvr_indigo shadow-sm'
+                : 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-800';
+        }
+    }
+
+    function setThemesViewMode(mode) {
+        state.themesViewMode = mode;
+        localStorage.setItem(VIEW_MODE_KEY, mode);
+        applyThemesViewMode();
     }
 
     // --- Synthèse personnelle ---
@@ -1040,16 +1169,49 @@ window.CCMVR_APP = (function () {
         document.getElementById('prop-detail-modal').classList.add('active');
     }
 
-    // --- Modal Formulaire 3 étapes (Nouvelle proposition en Phase 1) ---
-    function openAddPropositionModal() {
-        if (state.p1Mine.length >= CFG.MAX_PROPOSITIONS_PAR_ELU) {
-            showToast('Vous avez atteint le maximum de 3 propositions sur cette thématique.', 'warning');
-            return;
-        }
+    // --- Sauvegarde auto brouillon formulaire + suggestion discrète Q1 ---
+    function getDraftStorageKey() {
+        if (!state.elu || !state.currentTheme) return '';
+        return `ccmvr_draft_${state.elu.id}_${state.currentTheme}`;
+    }
+
+    function saveFormDraftLocal() {
+        const key = getDraftStorageKey();
+        if (!key) return;
+        const payload = {
+            step: state.propStep,
+            intitule: document.getElementById('prop-intitule').value,
+            description: document.getElementById('prop-description').value,
+            publicSel: document.getElementById('prop-public-select').value,
+            publicAutre: document.getElementById('prop-public-autre').value,
+            besoinSel: document.getElementById('prop-besoin-select').value,
+            besoinAutre: document.getElementById('prop-besoin-autre').value,
+            besoinPrecision: document.getElementById('prop-besoin-precision').value,
+            portee_communes: state.propDraft.portee_communes,
+            communes_concernees: state.propDraft.communes_concernees,
+            cout_investissement: state.propDraft.cout_investissement,
+            cout_fonctionnement: state.propDraft.cout_fonctionnement,
+            financements: document.getElementById('prop-financements').value,
+            acteurs_associer: state.propDraft.acteurs_associer,
+            acteurs_autres: document.getElementById('prop-acteurs-autres').value,
+            echeance: state.propDraft.echeance,
+            indicateurs: document.getElementById('prop-indicateurs').value
+        };
+        const hasAny = payload.intitule || payload.description || payload.publicSel || payload.besoinSel
+            || payload.cout_investissement || payload.echeance;
+        if (hasAny) localStorage.setItem(key, JSON.stringify(payload));
+    }
+
+    function clearFormDraftLocal() {
+        const key = getDraftStorageKey();
+        if (key) localStorage.removeItem(key);
+        const banner = document.getElementById('prop-draft-banner');
+        if (banner) banner.classList.add('hidden');
+    }
+
+    function resetPropModalFields() {
         state.propDraft = resetDraftObject();
         state.propStep = 1;
-        const theme = CFG.getThemeById(state.currentTheme);
-        document.getElementById('prop-modal-theme-label').textContent = `${theme.icon} ${theme.label}`;
         ['prop-intitule', 'prop-description', 'prop-public-autre', 'prop-besoin-autre', 'prop-besoin-precision', 'prop-financements', 'prop-acteurs-autres', 'prop-indicateurs']
             .forEach(id => { document.getElementById(id).value = ''; });
         document.getElementById('prop-public-select').value = '';
@@ -1057,9 +1219,120 @@ window.CCMVR_APP = (function () {
         document.getElementById('prop-public-autre').classList.add('hidden');
         document.getElementById('prop-besoin-autre').classList.add('hidden');
         document.getElementById('prop-intitule-count').textContent = '0/80';
+        document.getElementById('prop-dup-hint').classList.add('hidden');
+        document.getElementById('prop-dup-matches').classList.add('hidden');
+    }
+
+    function restoreFormDraftIfPresent() {
+        const key = getDraftStorageKey();
+        const banner = document.getElementById('prop-draft-banner');
+        if (!key) { banner.classList.add('hidden'); return; }
+        try {
+            const raw = localStorage.getItem(key);
+            if (!raw) { banner.classList.add('hidden'); return; }
+            const d = JSON.parse(raw);
+            document.getElementById('prop-intitule').value = d.intitule || '';
+            document.getElementById('prop-intitule-count').textContent = `${(d.intitule || '').length}/80`;
+            document.getElementById('prop-description').value = d.description || '';
+            document.getElementById('prop-public-select').value = d.publicSel || '';
+            document.getElementById('prop-public-autre').value = d.publicAutre || '';
+            document.getElementById('prop-public-autre').classList.toggle('hidden', d.publicSel !== 'Autre (préciser)');
+            document.getElementById('prop-besoin-select').value = d.besoinSel || '';
+            document.getElementById('prop-besoin-autre').value = d.besoinAutre || '';
+            document.getElementById('prop-besoin-autre').classList.toggle('hidden', d.besoinSel !== 'Autre (préciser)');
+            document.getElementById('prop-besoin-precision').value = d.besoinPrecision || '';
+            state.propDraft.portee_communes = d.portee_communes || 'notre_commune';
+            state.propDraft.communes_concernees = d.communes_concernees || [];
+            state.propDraft.cout_investissement = d.cout_investissement || '';
+            state.propDraft.cout_fonctionnement = d.cout_fonctionnement || '';
+            document.getElementById('prop-financements').value = d.financements || '';
+            state.propDraft.acteurs_associer = d.acteurs_associer || [];
+            document.getElementById('prop-acteurs-autres').value = d.acteurs_autres || '';
+            state.propDraft.echeance = d.echeance || '';
+            document.getElementById('prop-indicateurs').value = d.indicateurs || '';
+            state.propStep = [1, 2, 3].includes(Number(d.step)) ? Number(d.step) : 1;
+            banner.classList.remove('hidden');
+        } catch {
+            banner.classList.add('hidden');
+        }
+    }
+
+    function updateQ1DuplicateSuggestion() {
+        const val = (document.getElementById('prop-intitule').value || '').trim();
+        const hint = document.getElementById('prop-dup-hint');
+        const btn = document.getElementById('btn-toggle-prop-dups');
+        const box = document.getElementById('prop-dup-matches');
+        if (val.length < 4 || !state.catalogItems || state.catalogItems.length === 0) {
+            hint.classList.add('hidden');
+            return;
+        }
+        const queryTokens = CFG.tokenizeFrench(val);
+        if (queryTokens.size === 0) { hint.classList.add('hidden'); return; }
+
+        const matches = state.catalogItems
+            .map(item => {
+                const itemTokens = CFG.tokenizeFrench(`${item.intitule} ${item.description}`);
+                let common = 0;
+                queryTokens.forEach(t => { if (itemTokens.has(t)) common++; });
+                const score = CFG.computeSimilarity({ intitule: val, description: val }, item);
+                return { item, common, score };
+            })
+            .filter(m => m.common >= 1 && (m.score >= 15 || m.common >= 2))
+            .sort((a, b) => b.score - a.score || b.common - a.common)
+            .slice(0, 3);
+
+        if (matches.length === 0) {
+            hint.classList.add('hidden');
+            return;
+        }
+        hint.classList.remove('hidden');
+        btn.textContent = `💡 ${matches.length} idée${matches.length > 1 ? 's' : ''} proche${matches.length > 1 ? 's' : ''} existe${matches.length > 1 ? 'nt' : ''} déjà sur le territoire — Consulter`;
+        box.innerHTML = matches.map(m => `
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-white border border-amber-200 text-xs">
+                <div class="min-w-0">
+                    <div class="font-bold text-slate-900 truncate">${escapeHtml(m.item.intitule)}</div>
+                    <div class="text-[11px] text-slate-500 line-clamp-1">${escapeHtml(m.item.description)}</div>
+                </div>
+                <button type="button" data-dup-support="${escapeHtml(m.item.id)}"
+                    class="px-2.5 py-1 rounded-lg font-bold shrink-0 ${m.item.i_supported ? 'bg-amber-400 text-slate-900' : 'bg-indigo-50 text-indigo-900 hover:bg-indigo-100'}">
+                    👍 ${m.item.soutiens_count || 0}
+                </button>
+            </div>
+        `).join('');
+
+        box.querySelectorAll('[data-dup-support]').forEach(b => b.addEventListener('click', async () => {
+            const pid = b.getAttribute('data-dup-support');
+            try {
+                const res = await API.toggleSoutienP1(state.elu.id, pid);
+                const it = state.catalogItems.find(x => x.id === pid);
+                if (it) { it.i_supported = res.i_supported; it.soutiens_count = res.soutiens_count; }
+                updateQ1DuplicateSuggestion();
+                showToast(res.i_supported ? 'Soutien ajouté ! Inutile de créer un doublon si cette idée vous convient.' : 'Soutien retiré.', 'info');
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }));
+    }
+
+    // --- Modal Formulaire 3 étapes (Nouvelle proposition en Phase 1) ---
+    async function openAddPropositionModal() {
+        if (state.p1Mine.length >= CFG.MAX_PROPOSITIONS_PAR_ELU) {
+            showToast('Vous avez atteint le maximum de 3 propositions sur cette thématique.', 'warning');
+            return;
+        }
+        const theme = CFG.getThemeById(state.currentTheme);
+        document.getElementById('prop-modal-theme-label').textContent = `${theme.icon} ${theme.label}`;
+        resetPropModalFields();
+        restoreFormDraftIfPresent();
         renderPropFormControls();
-        showPropStep(1);
+        showPropStep(state.propStep);
         document.getElementById('prop-modal').classList.add('active');
+
+        // Préchargement silencieux du catalogue neutre pour la suggestion discrète Q1
+        try {
+            state.catalogItems = await API.getTerritoryCatalog(state.currentTheme, state.elu.id, state.commune) || [];
+            updateQ1DuplicateSuggestion();
+        } catch { /* silencieux */ }
     }
 
     function renderPropFormControls() {
@@ -1073,6 +1346,7 @@ window.CCMVR_APP = (function () {
         porteeWrap.querySelectorAll('[data-portee]').forEach(btn => btn.addEventListener('click', () => {
             state.propDraft.portee_communes = btn.getAttribute('data-portee');
             renderPropFormControls();
+            saveFormDraftLocal();
         }));
 
         document.getElementById('prop-plusieurs-wrap').classList.toggle('hidden', state.propDraft.portee_communes !== 'plusieurs_communes');
@@ -1085,6 +1359,7 @@ window.CCMVR_APP = (function () {
             const l = state.propDraft.communes_concernees;
             state.propDraft.communes_concernees = l.includes(c) ? l.filter(x => x !== c) : [...l, c];
             renderPropFormControls();
+            saveFormDraftLocal();
         }));
 
         const investWrap = document.getElementById('prop-invest-cards');
@@ -1097,6 +1372,7 @@ window.CCMVR_APP = (function () {
         investWrap.querySelectorAll('[data-invest]').forEach(btn => btn.addEventListener('click', () => {
             state.propDraft.cout_investissement = btn.getAttribute('data-invest');
             renderPropFormControls();
+            saveFormDraftLocal();
         }));
 
         const fonctWrap = document.getElementById('prop-fonct-cards');
@@ -1109,6 +1385,7 @@ window.CCMVR_APP = (function () {
         fonctWrap.querySelectorAll('[data-fonct]').forEach(btn => btn.addEventListener('click', () => {
             state.propDraft.cout_fonctionnement = btn.getAttribute('data-fonct');
             renderPropFormControls();
+            saveFormDraftLocal();
         }));
 
         const finChips = document.getElementById('prop-financements-chips');
@@ -1132,6 +1409,7 @@ window.CCMVR_APP = (function () {
             const l = state.propDraft.acteurs_associer;
             state.propDraft.acteurs_associer = l.includes(a) ? l.filter(x => x !== a) : [...l, a];
             renderPropFormControls();
+            saveFormDraftLocal();
         }));
         document.getElementById('prop-acteurs-autres-wrap').classList.toggle('hidden', !state.propDraft.acteurs_associer.includes('Autres'));
 
@@ -1146,6 +1424,7 @@ window.CCMVR_APP = (function () {
         echWrap.querySelectorAll('[data-echeance]').forEach(btn => btn.addEventListener('click', () => {
             state.propDraft.echeance = btn.getAttribute('data-echeance');
             renderPropFormControls();
+            saveFormDraftLocal();
         }));
     }
 
@@ -1229,6 +1508,7 @@ window.CCMVR_APP = (function () {
                 indicateurs: state.propDraft.indicateurs
             });
             document.getElementById('prop-modal').classList.remove('active');
+            clearFormDraftLocal();
             if (typeof window.confetti === 'function') {
                 window.confetti({ particleCount: 70, spread: 65, origin: { y: 0.65 } });
             }
@@ -1312,24 +1592,15 @@ window.CCMVR_APP = (function () {
         document.getElementById('btn-download-qr-modal').addEventListener('click', downloadQrPng);
 
         document.getElementById('btn-back-to-accueil').addEventListener('click', () => goToStep('step-accueil'));
-        document.getElementById('btn-confirm-commune').addEventListener('click', () => {
-            if (!state.commune) {
-                showToast('Sélectionnez d’abord votre commune sur la carte.', 'warning');
-                return;
-            }
-            goToStep('step-elu');
-            loadElusForCommune();
-        });
-        document.getElementById('btn-back-to-commune').addEventListener('click', () => {
-            goToStep('step-commune');
-            renderCommuneSelector();
-        });
         document.getElementById('elu-form').addEventListener('submit', submitEluForm);
 
         document.getElementById('btn-change-profile').addEventListener('click', () => {
             goToStep('step-commune');
             renderCommuneSelector();
         });
+
+        document.getElementById('btn-view-constellation').addEventListener('click', () => setThemesViewMode('constellation'));
+        document.getElementById('btn-view-list').addEventListener('click', () => setThemesViewMode('list'));
 
         document.getElementById('btn-open-my-summary').addEventListener('click', openMySummaryModal);
         document.getElementById('btn-close-summary').addEventListener('click', () => document.getElementById('summary-modal').classList.remove('active'));
@@ -1356,16 +1627,33 @@ window.CCMVR_APP = (function () {
         // Détail proposition
         document.getElementById('btn-close-detail').addEventListener('click', () => document.getElementById('prop-detail-modal').classList.remove('active'));
 
-        // Formulaire 3 étapes
+        // Formulaire 3 étapes (auto-brouillon + suggestion Q1)
         document.getElementById('prop-intitule').addEventListener('input', e => {
             document.getElementById('prop-intitule-count').textContent = `${e.target.value.length}/80`;
+            saveFormDraftLocal();
+            clearTimeout(state.dupCheckTimer);
+            state.dupCheckTimer = setTimeout(updateQ1DuplicateSuggestion, 250);
         });
+        document.getElementById('btn-toggle-prop-dups').addEventListener('click', () => {
+            document.getElementById('prop-dup-matches').classList.toggle('hidden');
+        });
+        document.getElementById('btn-clear-prop-draft').addEventListener('click', () => {
+            clearFormDraftLocal();
+            resetPropModalFields();
+            renderPropFormControls();
+            showPropStep(1);
+        });
+        ['prop-description', 'prop-public-autre', 'prop-besoin-autre', 'prop-besoin-precision', 'prop-financements', 'prop-acteurs-autres', 'prop-indicateurs']
+            .forEach(id => { document.getElementById(id).addEventListener('input', saveFormDraftLocal); });
+        ['prop-public-select', 'prop-besoin-select']
+            .forEach(id => { document.getElementById(id).addEventListener('change', saveFormDraftLocal); });
+
         document.getElementById('btn-close-prop-modal').addEventListener('click', () => document.getElementById('prop-modal').classList.remove('active'));
         document.getElementById('btn-prop-prev').addEventListener('click', () => {
-            if (state.propStep > 1) showPropStep(state.propStep - 1);
+            if (state.propStep > 1) { showPropStep(state.propStep - 1); saveFormDraftLocal(); }
         });
         document.getElementById('btn-prop-next').addEventListener('click', () => {
-            if (validatePropStep(state.propStep) && state.propStep < 3) showPropStep(state.propStep + 1);
+            if (validatePropStep(state.propStep) && state.propStep < 3) { showPropStep(state.propStep + 1); saveFormDraftLocal(); }
         });
         document.getElementById('btn-prop-submit').addEventListener('click', submitPropositionModal);
 

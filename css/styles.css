@@ -142,7 +142,36 @@ h1, h2, h3, h4, .font-display {
     fill: var(--ccmvr-indigo);
     stroke: var(--ccmvr-jaune);
     stroke-width: 2.8;
-    filter: drop-shadow(0 8px 18px rgba(66, 57, 107, 0.42));
+    transform: scale(1.045);
+    filter: drop-shadow(0 0 14px rgba(234, 142, 0, 0.55));
+}
+
+/* Panneau identification glissant à côté de la carte */
+@keyframes slideInPanel {
+    from { opacity: 0; transform: translateX(16px) scale(0.98); }
+    to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+.slide-in-panel {
+    animation: slideInPanel 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Frise visuelle des 3 étapes sur l'accueil */
+.timeline-step-dot {
+    width: 34px;
+    height: 34px;
+    border-radius: 9999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 0.85rem;
+    flex-shrink: 0;
+    transition: all 0.25s ease;
+}
+
+.timeline-step-dot.active-pulse {
+    box-shadow: 0 0 0 6px rgba(234, 142, 0, 0.20);
 }
 
 .commune-label {
@@ -426,5 +455,6 @@ h1, h2, h3, h4, .font-display {
 @media print {
     body > *:not(#print-fiche-container) { display: none !important; }
     #print-fiche-container { display: block !important; position: static !important; width: 100% !important; background: #fff !important; color: #0f172a !important; }
+    .print-page-break { page-break-before: always; break-before: page; }
     @page { size: A4 portrait; margin: 14mm; }
 }

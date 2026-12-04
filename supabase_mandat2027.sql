@@ -342,7 +342,17 @@ BEGIN
         RAISE EXCEPTION 'Commune, prénom et nom sont obligatoires.';
     END IF;
 
-    v_norm := lower(v_prenom || ' ' || v_nom);
+    v_norm := lower(trim(regexp_replace(
+        regexp_replace(
+            translate(
+                replace(replace(lower(v_prenom || ' ' || v_nom), 'œ', 'oe'), 'æ', 'ae'),
+                'àáâãäåçèéêëìíîïñòóôõöùúûüýÿ',
+                'aaaaaaceeeeiiiinooooouuuuyy'
+            ),
+            '[-''’_]+', ' ', 'g'
+        ),
+        '\s+', ' ', 'g'
+    )));
 
     RETURN QUERY
     INSERT INTO public.mandat2027_elus (commune, prenom, nom, nom_normalise, last_seen_at)
@@ -1015,6 +1025,69 @@ BEGIN
 END;
 $$;
 
+-- Saisie ou correction d'un panier communal côté Admin (plan B « mairie par mail »)
+CREATE OR REPLACE FUNCTION public.mandat2027_admin_save_commune_basket(
+    p_commune text,
+    p_thematique text,
+    p_proposition_ids uuid[],
+    p_valide_par text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_email text := lower(coalesce(auth.jwt() ->> 'email', ''));
+    v_commune text := trim(coalesce(p_commune, ''));
+    v_theme text := trim(coalesce(p_thematique, ''));
+    v_ids uuid[] := COALESCE(p_proposition_ids, '{}');
+    v_pid uuid;
+    v_idx integer := 0;
+    v_seen uuid[] := '{}';
+BEGIN
+    IF v_email NOT IN ('admin2@ccmvr.fr', 'admin@ccmvr.fr') THEN
+        RAISE EXCEPTION 'Accès administrateur requis.';
+    END IF;
+
+    IF v_commune = '' OR v_theme = '' THEN
+        RAISE EXCEPTION 'Commune et thématique requises.';
+    END IF;
+
+    IF cardinality(v_ids) > 3 THEN
+        RAISE EXCEPTION 'Un panier communal ne peut contenir plus de 3 propositions.';
+    END IF;
+
+    FOREACH v_pid IN ARRAY v_ids LOOP
+        IF v_pid = ANY(v_seen) THEN
+            RAISE EXCEPTION 'Une même proposition ne peut pas figurer deux fois dans le panier.';
+        END IF;
+        IF NOT EXISTS (
+            SELECT 1 FROM public.mandat2027_propositions p
+            WHERE p.id = v_pid AND p.thematique = v_theme AND p.statut = 'active'
+        ) THEN
+            RAISE EXCEPTION 'Proposition invalide ou n''appartenant pas à cette thématique.';
+        END IF;
+        v_seen := array_append(v_seen, v_pid);
+    END LOOP;
+
+    DELETE FROM public.mandat2027_paniers_communes
+    WHERE commune = v_commune AND thematique = v_theme;
+
+    FOREACH v_pid IN ARRAY v_ids LOOP
+        v_idx := v_idx + 1;
+        INSERT INTO public.mandat2027_paniers_communes (commune, thematique, proposition_id, rang, valide_par, updated_at)
+        VALUES (v_commune, v_theme, v_pid, v_idx, trim(coalesce(p_valide_par, 'Saisie Admin')), now());
+    END LOOP;
+
+    RETURN jsonb_build_object(
+        'commune', v_commune,
+        'thematique', v_theme,
+        'saved_count', v_idx
+    );
+END;
+$$;
+
 -- Permissions d'exécution
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mandat2027_resolve_phase(text) TO anon, authenticated;
@@ -1032,3 +1105,4 @@ GRANT EXECUTE ON FUNCTION public.mandat2027_get_commission_session(text, uuid) T
 GRANT EXECUTE ON FUNCTION public.mandat2027_cast_commission_vote(uuid, uuid, text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mandat2027_get_my_summary(text, uuid) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mandat2027_admin_merge_propositions(uuid, uuid[]) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.mandat2027_admin_save_commune_basket(text, text, uuid[], text) TO authenticated;
