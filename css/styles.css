@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CCMVR · Plan-guide du mandat 2026–2032
+   CCMVR · Plan-guide du mandat 2026–2032 (v2)
    Charte officielle : Indigo #42396B · Anis #BDC106 · Orange #EA8E00 · Framboise #E4093B · Jaune #FDCB02
    ========================================================================== */
 
@@ -11,17 +11,12 @@
     --ccmvr-orange: #EA8E00;
     --ccmvr-framboise: #E4093B;
     --ccmvr-jaune: #FDCB02;
-    --surface-glass: rgba(255, 255, 255, 0.86);
+    --surface-glass: rgba(255, 255, 255, 0.88);
     --border-glass: rgba(66, 57, 107, 0.12);
 }
 
-* {
-    box-sizing: border-box;
-}
-
-html {
-    scroll-behavior: smooth;
-}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
 
 body {
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
@@ -36,7 +31,6 @@ h1, h2, h3, h4, .font-display {
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
 }
 
-/* Fond mesh animé léger */
 .mesh-bg {
     position: fixed;
     inset: 0;
@@ -56,7 +50,6 @@ h1, h2, h3, h4, .font-display {
     100% { filter: hue-rotate(4deg); }
 }
 
-/* Cartes glassmorphism */
 .glass-card {
     background: var(--surface-glass);
     backdrop-filter: blur(18px);
@@ -67,7 +60,6 @@ h1, h2, h3, h4, .font-display {
         0 2px 8px rgba(15, 23, 42, 0.04);
 }
 
-/* Transitions de vues */
 .step {
     display: none;
     opacity: 0;
@@ -82,7 +74,6 @@ h1, h2, h3, h4, .font-display {
     transform: translateY(0) scale(1);
 }
 
-/* Bouton primaire CCMVR avec brillance */
 .btn-ccmvr {
     background: linear-gradient(135deg, var(--ccmvr-indigo) 0%, #5a4e91 100%);
     color: #ffffff;
@@ -113,9 +104,7 @@ h1, h2, h3, h4, .font-display {
     transition: left 0.6s ease;
 }
 
-.btn-ccmvr:hover::after {
-    left: 130%;
-}
+.btn-ccmvr:hover::after { left: 130%; }
 
 /* Carte SVG des 14 communes */
 .ccmvr-map-wrap {
@@ -128,12 +117,7 @@ h1, h2, h3, h4, .font-display {
     overflow: hidden;
 }
 
-.ccmvr-map-svg {
-    width: 100%;
-    height: auto;
-    display: block;
-    user-select: none;
-}
+.ccmvr-map-svg { width: 100%; height: auto; display: block; user-select: none; }
 
 .commune-shape {
     fill: #ffffff;
@@ -173,7 +157,6 @@ h1, h2, h3, h4, .font-display {
     stroke: rgba(255, 255, 255, 0.92);
     stroke-width: 3px;
     stroke-linejoin: round;
-    transition: fill 0.2s ease, font-size 0.2s ease;
 }
 
 .commune-label.selected {
@@ -198,9 +181,7 @@ h1, h2, h3, h4, .font-display {
     transition: opacity 0.15s ease;
 }
 
-.map-tooltip.visible {
-    opacity: 1;
-}
+.map-tooltip.visible { opacity: 1; }
 
 /* Constellation radiale des 12 thématiques */
 .constellation-stage {
@@ -220,32 +201,17 @@ h1, h2, h3, h4, .font-display {
     z-index: 1;
 }
 
-.constellation-orbit {
-    stroke: rgba(66, 57, 107, 0.14);
-    stroke-dasharray: 6 6;
-    fill: none;
-}
-
-.constellation-spoke {
-    stroke: rgba(66, 57, 107, 0.18);
-    stroke-width: 1.8;
-    stroke-dasharray: 4 5;
-    transition: stroke 0.25s ease, stroke-width 0.25s ease;
-}
-
-.constellation-spoke.active-theme {
-    stroke: var(--ccmvr-orange);
-    stroke-width: 2.6;
-    stroke-dasharray: none;
-}
+.constellation-orbit { stroke: rgba(66, 57, 107, 0.14); stroke-dasharray: 6 6; fill: none; }
+.constellation-spoke { stroke: rgba(66, 57, 107, 0.18); stroke-width: 1.8; stroke-dasharray: 4 5; transition: stroke 0.25s ease; }
+.constellation-spoke.active-theme { stroke: var(--ccmvr-orange); stroke-width: 2.6; stroke-dasharray: none; }
 
 .constellation-center {
     position: absolute;
     left: 50%;
     top: 50%;
     transform: translate(-50%, -50%);
-    width: 148px;
-    height: 148px;
+    width: 152px;
+    height: 152px;
     border-radius: 9999px;
     background: linear-gradient(145deg, var(--ccmvr-indigo) 0%, #5b4d96 100%);
     color: #fff;
@@ -269,8 +235,8 @@ h1, h2, h3, h4, .font-display {
 .constellation-node {
     position: absolute;
     transform: translate(-50%, -50%);
-    width: 112px;
-    height: 112px;
+    width: 116px;
+    height: 116px;
     border-radius: 1.5rem;
     background: rgba(255, 255, 255, 0.96);
     border: 2px solid rgba(66, 57, 107, 0.12);
@@ -283,10 +249,7 @@ h1, h2, h3, h4, .font-display {
     padding: 0.45rem;
     cursor: pointer;
     z-index: 10;
-    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
-                box-shadow 0.26s ease,
-                border-color 0.22s ease,
-                background-color 0.22s ease;
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.26s ease, border-color 0.22s ease;
 }
 
 .constellation-node:hover {
@@ -297,62 +260,33 @@ h1, h2, h3, h4, .font-display {
 }
 
 .constellation-node.contributed {
-    border-color: rgba(189, 193, 6, 0.75);
+    border-color: rgba(189, 193, 6, 0.8);
     background: linear-gradient(160deg, #ffffff 45%, rgba(189, 193, 6, 0.12) 100%);
 }
 
 @media (max-width: 680px) {
-    .constellation-stage {
-        aspect-ratio: auto;
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 0.75rem;
-    }
-    .constellation-lines {
-        display: none;
-    }
+    .constellation-stage { aspect-ratio: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+    .constellation-lines { display: none; }
     .constellation-center {
-        position: relative;
-        left: auto;
-        top: auto;
-        transform: none !important;
-        grid-column: 1 / -1;
-        width: 100%;
-        height: auto;
-        border-radius: 1.25rem;
-        padding: 1rem 1.25rem;
-        flex-direction: row;
-        justify-content: space-between;
-        gap: 1rem;
+        position: relative; left: auto; top: auto; transform: none !important;
+        grid-column: 1 / -1; width: 100%; height: auto; border-radius: 1.25rem;
+        padding: 1rem 1.25rem; flex-direction: row; justify-content: space-between; gap: 1rem;
     }
-    .constellation-node {
-        position: relative;
-        left: auto !important;
-        top: auto !important;
-        transform: none !important;
-        width: 100%;
-        height: auto;
-        min-height: 108px;
-        padding: 0.75rem 0.5rem;
-    }
-    .constellation-node:hover {
-        transform: translateY(-3px) !important;
-    }
+    .constellation-node { position: relative; left: auto !important; top: auto !important; transform: none !important; width: 100%; height: auto; min-height: 112px; padding: 0.75rem 0.5rem; }
+    .constellation-node:hover { transform: translateY(-3px) !important; }
 }
 
-/* Nuage collaboratif des propositions */
+/* Nuage territorial neutre */
 .cloud-stage {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
     align-items: center;
-    gap: 0.9rem;
-    padding: 1.5rem 1rem;
-    min-height: 230px;
-    background:
-        radial-gradient(circle at 50% 45%, rgba(66, 57, 107, 0.04) 0%, transparent 70%),
-        rgba(255, 255, 255, 0.7);
-    border: 1px dashed rgba(66, 57, 107, 0.18);
+    gap: 0.85rem;
+    padding: 1.35rem 1rem;
+    min-height: 190px;
+    background: radial-gradient(circle at 50% 45%, rgba(66, 57, 107, 0.04) 0%, transparent 70%), rgba(255, 255, 255, 0.75);
+    border: 1px dashed rgba(66, 57, 107, 0.20);
     border-radius: 1.5rem;
     position: relative;
 }
@@ -362,20 +296,17 @@ h1, h2, h3, h4, .font-display {
     display: inline-flex;
     align-items: center;
     gap: 0.55rem;
-    padding: 0.6rem 1.05rem;
+    padding: 0.55rem 1rem;
     border-radius: 9999px;
     background: #ffffff;
     border: 2px solid rgba(66, 57, 107, 0.14);
     color: #1e293b;
-    box-shadow: 0 8px 20px -10px rgba(66, 57, 107, 0.25);
+    box-shadow: 0 8px 20px -10px rgba(66, 57, 107, 0.22);
     cursor: pointer;
     user-select: none;
-    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-                box-shadow 0.22s ease,
-                border-color 0.2s ease,
-                background-color 0.2s ease;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.2s ease;
     animation: floatBubble 5.5s ease-in-out infinite;
-    animation-delay: calc(var(--bubble-idx, 0) * -0.6s);
+    animation-delay: calc(var(--bubble-idx, 0) * -0.55s);
     max-width: 100%;
 }
 
@@ -391,12 +322,13 @@ h1, h2, h3, h4, .font-display {
     background: linear-gradient(135deg, var(--ccmvr-indigo) 0%, #5b4d96 100%);
     color: #ffffff;
     border-color: var(--ccmvr-indigo);
-    box-shadow: 0 12px 26px -8px rgba(66, 57, 107, 0.5);
 }
 
-.cloud-bubble.is-mine:not(.has-my-votes) {
-    border-color: rgba(234, 142, 0, 0.65);
-    background: linear-gradient(135deg, #ffffff 0%, #fffbeb 100%);
+.cloud-bubble.in-basket {
+    background: linear-gradient(135deg, #ea8e00 0%, #f59e0b 100%);
+    color: #ffffff;
+    border-color: #d97706;
+    box-shadow: 0 12px 26px -8px rgba(234, 142, 0, 0.45);
 }
 
 @keyframes floatBubble {
@@ -404,71 +336,7 @@ h1, h2, h3, h4, .font-display {
     50% { transform: translateY(-4px); }
 }
 
-.vote-quick-btn {
-    width: 28px;
-    height: 28px;
-    border-radius: 9999px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: 800;
-    font-size: 0.95rem;
-    transition: transform 0.15s ease, background-color 0.15s ease;
-    flex-shrink: 0;
-}
-
-.vote-quick-btn:hover:not(:disabled) {
-    transform: scale(1.15);
-}
-
-.vote-quick-btn:active:not(:disabled) {
-    transform: scale(0.92);
-}
-
-/* Animation pop +1 */
-.vote-pop {
-    position: absolute;
-    top: -12px;
-    right: 12px;
-    font-weight: 800;
-    font-size: 0.85rem;
-    color: var(--ccmvr-orange);
-    pointer-events: none;
-    animation: popUpFade 0.7s ease-out forwards;
-    z-index: 30;
-}
-
-@keyframes popUpFade {
-    0% { opacity: 0; transform: translateY(6px) scale(0.7); }
-    30% { opacity: 1; transform: translateY(-6px) scale(1.15); }
-    100% { opacity: 0; transform: translateY(-24px) scale(0.95); }
-}
-
-/* Pastilles des 10 points */
-.point-pip {
-    width: 20px;
-    height: 20px;
-    border-radius: 9999px;
-    background: #e2e8f0;
-    border: 2px solid #cbd5e1;
-    transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.point-pip.available {
-    background: linear-gradient(135deg, var(--ccmvr-orange), var(--ccmvr-jaune));
-    border-color: #d97706;
-    box-shadow: 0 0 10px rgba(234, 142, 0, 0.45);
-    transform: scale(1.06);
-}
-
-.point-pip.spent {
-    background: var(--ccmvr-indigo);
-    border-color: var(--ccmvr-indigo);
-    opacity: 0.35;
-    transform: scale(0.9);
-}
-
-/* Cartes cliquables du formulaire 3 étapes */
+/* Cartes cliquables formulaire & choix */
 .choice-card {
     border: 2px solid #e2e8f0;
     background: #ffffff;
@@ -506,19 +374,9 @@ h1, h2, h3, h4, .font-display {
     transition: all 0.18s ease;
 }
 
-.pill-toggle:hover {
-    border-color: var(--ccmvr-indigo);
-    color: var(--ccmvr-indigo);
-}
+.pill-toggle:hover { border-color: var(--ccmvr-indigo); color: var(--ccmvr-indigo); }
+.pill-toggle.selected { background: var(--ccmvr-indigo); border-color: var(--ccmvr-indigo); color: #ffffff; box-shadow: 0 6px 14px -6px rgba(66, 57, 107, 0.55); }
 
-.pill-toggle.selected {
-    background: var(--ccmvr-indigo);
-    border-color: var(--ccmvr-indigo);
-    color: #ffffff;
-    box-shadow: 0 6px 14px -6px rgba(66, 57, 107, 0.55);
-}
-
-/* Overlays & Modals */
 .modal-overlay {
     display: none;
     position: fixed;
@@ -533,17 +391,9 @@ h1, h2, h3, h4, .font-display {
     overflow-y: auto;
 }
 
-.modal-overlay.active {
-    display: flex;
-    animation: fadeInModal 0.2s ease-out;
-}
+.modal-overlay.active { display: flex; animation: fadeInModal 0.2s ease-out; }
+@keyframes fadeInModal { from { opacity: 0; } to { opacity: 1; } }
 
-@keyframes fadeInModal {
-    from { opacity: 0; }
-    to { opacity: 1; }
-}
-
-/* Heatmap Admin */
 .matrix-cell {
     min-width: 44px;
     height: 36px;
@@ -551,48 +401,30 @@ h1, h2, h3, h4, .font-display {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.75rem;
+    font-size: 0.72rem;
     font-weight: 700;
     cursor: pointer;
     transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
-.matrix-cell:hover {
-    transform: scale(1.08);
-    box-shadow: 0 4px 10px rgba(66, 57, 107, 0.25);
+.matrix-cell:hover { transform: scale(1.08); box-shadow: 0 4px 10px rgba(66, 57, 107, 0.25); }
+
+/* Mode Plein Écran Vidéoprojecteur en Séance Commission */
+.projector-fullscreen {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 150 !important;
+    background: #f8fafc !important;
+    overflow-y: auto !important;
+    padding: 1.5rem 2.5rem !important;
 }
 
-/* Scrollbar discrète */
-::-webkit-scrollbar {
-    width: 7px;
-    height: 7px;
-}
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 9999px; }
 
-::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-    background: rgba(100, 116, 139, 0.35);
-    border-radius: 9999px;
-}
-
-/* Impression Fiche Action (Slide 41) */
 @media print {
-    body > *:not(#print-fiche-container) {
-        display: none !important;
-    }
-    #print-fiche-container {
-        display: block !important;
-        position: static !important;
-        width: 100% !important;
-        background: #ffffff !important;
-        color: #0f172a !important;
-        padding: 0 !important;
-        margin: 0 !important;
-    }
-    @page {
-        size: A4 portrait;
-        margin: 14mm;
-    }
+    body > *:not(#print-fiche-container) { display: none !important; }
+    #print-fiche-container { display: block !important; position: static !important; width: 100% !important; background: #fff !important; color: #0f172a !important; }
+    @page { size: A4 portrait; margin: 14mm; }
 }

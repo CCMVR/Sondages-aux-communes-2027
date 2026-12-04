@@ -40,9 +40,7 @@
             <div class="flex items-center gap-3 min-w-0">
                 <img src="./logo.png" alt="CCMVR" class="h-9 sm:h-10 object-contain shrink-0" onerror="this.style.display='none'">
                 <div class="hidden sm:block h-6 w-px bg-slate-200"></div>
-                <span class="font-display font-extrabold text-sm sm:text-base text-ccmvr_indigo truncate">
-                    Plan-guide 2026–2032
-                </span>
+                <span class="font-display font-extrabold text-sm sm:text-base text-ccmvr_indigo truncate">Plan-guide 2026–2032</span>
             </div>
 
             <div class="flex items-center gap-2 sm:gap-3">
@@ -50,14 +48,11 @@
                     <span>Thèmes :</span>
                     <span id="header-progress-count">0/12</span>
                 </div>
-
                 <div id="header-profile-badge" class="hidden items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-200 shadow-sm text-xs">
                     <span class="font-bold text-ccmvr_indigo truncate max-w-[110px] sm:max-w-[160px]" id="header-commune-name"></span>
                     <span class="text-slate-300">·</span>
                     <span class="font-semibold text-slate-600 truncate max-w-[100px] sm:max-w-[140px]" id="header-elu-name"></span>
-                    <button type="button" id="btn-change-profile" class="ml-1 text-[11px] font-bold text-amber-600 hover:text-amber-700 underline">
-                        Changer
-                    </button>
+                    <button type="button" id="btn-change-profile" class="ml-1 text-[11px] font-bold text-amber-600 hover:text-amber-700 underline">Changer</button>
                 </div>
             </div>
         </div>
@@ -67,43 +62,37 @@
     <main class="min-h-screen flex items-center justify-center px-4 sm:px-6 pt-24 pb-20">
         <div class="w-full max-w-5xl glass-card rounded-3xl p-5 sm:p-10 relative overflow-hidden">
 
-            <!-- ÉTAPE 0 : ACCUEIL + QR CODE -->
+            <!-- ÉTAPE 0 : ACCUEIL -->
             <section class="step active" id="step-accueil">
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center py-2">
                     <div class="lg:col-span-8 text-center lg:text-left">
-                        <div class="flex items-center justify-center lg:justify-start mb-6">
-                            <img src="./logo.png" alt="Communauté de Communes Marches du Velay Rochebaron" class="h-24 sm:h-28 object-contain">
+                        <div class="flex items-center justify-center lg:justify-start mb-5">
+                            <img src="./logo.png" alt="CCMVR" class="h-24 sm:h-28 object-contain">
                         </div>
-                        <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-indigo-50 text-ccmvr_indigo border border-indigo-100 mb-4">
-                            <span class="w-2 h-2 rounded-full bg-ccmvr_orange animate-pulse"></span>
-                            Enquête auprès des communes · Commissions
-                        </span>
+
+                        <div id="accueil-phase-banner" class="hidden inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-indigo-50 text-ccmvr_indigo border border-indigo-100 mb-4"></div>
+
                         <h1 class="text-3xl sm:text-5xl font-extrabold text-slate-900 tracking-tight leading-tight mb-4">
                             Construisons ensemble les actions du mandat <span class="text-ccmvr_indigo">2026–2032</span>
                         </h1>
-                        <p class="text-slate-600 text-base sm:text-lg leading-relaxed max-w-2xl mx-auto lg:mx-0 mb-8">
-                            Proposez jusqu’à <strong>3 actions</strong> par thématique et répartissez vos <strong>10 points</strong> sur les idées de votre commune pour faire émerger vos priorités.
+                        <p class="text-slate-600 text-base sm:text-lg leading-relaxed max-w-2xl mx-auto lg:mx-0 mb-7">
+                            Une démarche en 3 temps : <strong>1. Boîte à idées individuelle</strong> → <strong>2. Choix de 3 actions par commune</strong> dans le catalogue commun → <strong>3. Arbitrage en commission</strong>.
                         </p>
 
-                        <!-- Reprise rapide si session mémorisée -->
                         <div id="resume-session-card" class="hidden mb-6 p-4 rounded-2xl bg-gradient-to-r from-indigo-50 to-amber-50/70 border border-indigo-200/70 flex flex-col sm:flex-row items-center justify-between gap-4">
                             <div class="text-left">
                                 <div class="text-xs font-bold uppercase tracking-wider text-ccmvr_indigo">Session mémorisée</div>
                                 <div class="font-bold text-slate-900"><span id="resume-elu"></span> · <span id="resume-commune" class="text-amber-700"></span></div>
                             </div>
                             <div class="flex items-center gap-2 w-full sm:w-auto">
-                                <button type="button" id="btn-resume-session" class="btn-ccmvr flex-1 sm:flex-initial px-5 py-2.5 rounded-xl font-bold text-sm">
-                                    Reprendre ma saisie →
-                                </button>
-                                <button type="button" id="btn-new-session" class="px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-white border border-slate-200">
-                                    Autre profil
-                                </button>
+                                <button type="button" id="btn-resume-session" class="btn-ccmvr flex-1 sm:flex-initial px-5 py-2.5 rounded-xl font-bold text-sm">Reprendre ma saisie →</button>
+                                <button type="button" id="btn-new-session" class="px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-white border border-slate-200">Autre profil</button>
                             </div>
                         </div>
 
                         <div class="flex flex-wrap items-center justify-center lg:justify-start gap-4">
                             <button type="button" id="btn-start-survey" class="btn-ccmvr px-8 py-4 rounded-full font-bold text-base flex items-center gap-2.5">
-                                Commencer l’enquête
+                                Accéder au questionnaire
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                                     <path fill-rule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clip-rule="evenodd" />
                                 </svg>
@@ -111,40 +100,32 @@
                         </div>
                     </div>
 
-                    <!-- Carte QR Code dynamique -->
                     <div class="lg:col-span-4">
                         <div class="p-6 rounded-3xl bg-white/95 border border-indigo-100 shadow-lg text-center">
                             <div class="text-xs font-bold uppercase tracking-wider text-ccmvr_indigo mb-3">Accès mobile / QR Code</div>
                             <div id="accueil-qrcode" class="inline-flex p-3 rounded-2xl bg-white border border-slate-100 shadow-inner mb-3"></div>
                             <p id="accueil-url-display" class="text-[11px] text-slate-400 break-all mb-4 px-2"></p>
                             <div class="flex justify-center gap-2">
-                                <button type="button" id="btn-zoom-qr" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-50 text-ccmvr_indigo hover:bg-indigo-100 transition-colors">
-                                    Agrandir
-                                </button>
-                                <button type="button" id="btn-download-qr" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 hover:bg-amber-100 transition-colors">
-                                    Télécharger PNG
-                                </button>
+                                <button type="button" id="btn-zoom-qr" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-50 text-ccmvr_indigo hover:bg-indigo-100">Agrandir</button>
+                                <button type="button" id="btn-download-qr" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 hover:bg-amber-100">Télécharger PNG</button>
                             </div>
                         </div>
                     </div>
                 </div>
             </section>
 
-            <!-- ÉTAPE 1 : CARTE INTERACTIVE DES 14 COMMUNES -->
+            <!-- ÉTAPE 1 : CARTE DES 14 COMMUNES -->
             <section class="step" id="step-commune">
                 <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
                     <div>
-                        <span class="text-xs font-extrabold uppercase tracking-widest text-ccmvr_orange">Étape 1 · Territoire</span>
+                        <span class="text-xs font-extrabold uppercase tracking-widest text-ccmvr_orange">Territoire</span>
                         <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">Choisissez votre commune sur la carte</h2>
                     </div>
-                    <button type="button" id="btn-back-to-accueil" class="text-sm font-semibold text-slate-500 hover:text-slate-800 self-start sm:self-auto">
-                        ← Accueil
-                    </button>
+                    <button type="button" id="btn-back-to-accueil" class="text-sm font-semibold text-slate-500 hover:text-slate-800 self-start sm:self-auto">← Accueil</button>
                 </div>
 
                 <div id="commune-map-container" class="mb-5"></div>
 
-                <!-- Barre de confirmation de sélection -->
                 <div id="selected-commune-bar" class="hidden mb-6 p-4 rounded-2xl bg-indigo-950 text-white flex flex-col sm:flex-row items-center justify-between gap-3 shadow-lg">
                     <div class="flex items-center gap-3">
                         <span class="w-9 h-9 rounded-full bg-ccmvr_orange text-white flex items-center justify-center font-bold">✓</span>
@@ -153,30 +134,25 @@
                             <div class="text-lg font-extrabold" id="selected-commune-label"></div>
                         </div>
                     </div>
-                    <button type="button" id="btn-confirm-commune" class="w-full sm:w-auto px-7 py-3 rounded-full bg-ccmvr_orange hover:bg-amber-500 text-white font-bold text-sm shadow-md transition-all">
+                    <button type="button" id="btn-confirm-commune" class="w-full sm:w-auto px-7 py-3 rounded-full bg-ccmvr_orange hover:bg-amber-500 text-white font-bold text-sm shadow-md">
                         Continuer avec cette commune →
                     </button>
                 </div>
 
-                <!-- Accès rapide en pastilles (mobile / accessibilité) -->
                 <div>
                     <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">Ou sélection directe :</div>
                     <div id="commune-pills-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2"></div>
                 </div>
             </section>
 
-            <!-- ÉTAPE 2 : IDENTIFICATION ÉLU (SAUVEGARDE INDIVIDUELLE) -->
+            <!-- ÉTAPE 2 : IDENTIFICATION ÉLU -->
             <section class="step" id="step-elu">
                 <div class="flex items-center justify-between mb-6">
                     <div>
-                        <span class="text-xs font-extrabold uppercase tracking-widest text-ccmvr_orange">Étape 2 · Identification</span>
-                        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
-                            Votre profil élu · <span id="elu-commune-badge" class="text-ccmvr_indigo"></span>
-                        </h2>
+                        <span class="text-xs font-extrabold uppercase tracking-widest text-ccmvr_orange">Identification</span>
+                        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">Votre profil élu · <span id="elu-commune-badge" class="text-ccmvr_indigo"></span></h2>
                     </div>
-                    <button type="button" id="btn-back-to-commune" class="text-sm font-semibold text-slate-500 hover:text-slate-800">
-                        ← Carte
-                    </button>
+                    <button type="button" id="btn-back-to-commune" class="text-sm font-semibold text-slate-500 hover:text-slate-800">← Carte</button>
                 </div>
 
                 <div id="existing-elus-section" class="mb-8 hidden">
@@ -189,20 +165,16 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
                         <div>
                             <label for="elu-prenom" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Prénom *</label>
-                            <input type="text" id="elu-prenom" required placeholder="Ex : Marie"
-                                class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-ccmvr_indigo focus:outline-none font-medium">
+                            <input type="text" id="elu-prenom" required placeholder="Ex : Marie" class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-ccmvr_indigo focus:outline-none font-medium">
                         </div>
                         <div>
                             <label for="elu-nom" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Nom *</label>
-                            <input type="text" id="elu-nom" required placeholder="Ex : DUPONT"
-                                class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-ccmvr_indigo focus:outline-none font-medium">
+                            <input type="text" id="elu-nom" required placeholder="Ex : DUPONT" class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-ccmvr_indigo focus:outline-none font-medium">
                         </div>
                     </div>
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <p class="text-xs text-slate-500">Vos propositions et vos points sont sauvegardés automatiquement sur votre nom.</p>
-                        <button type="submit" class="btn-ccmvr px-7 py-3 rounded-full font-bold text-sm">
-                            Accéder aux thématiques →
-                        </button>
+                        <p class="text-xs text-slate-500">Vos propositions et vos participations sont sauvegardées automatiquement sur votre nom.</p>
+                        <button type="submit" class="btn-ccmvr px-7 py-3 rounded-full font-bold text-sm">Accéder aux thématiques →</button>
                     </div>
                 </form>
             </section>
@@ -211,107 +183,145 @@
             <section class="step" id="step-themes">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
                     <div>
-                        <span class="text-xs font-extrabold uppercase tracking-widest text-ccmvr_orange">Étape 3 · Constellation</span>
-                        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
-                            Choisissez une thématique
-                        </h2>
-                        <p class="text-sm text-slate-500 mt-0.5">
-                            <strong id="themes-elu-badge" class="text-slate-700"></strong> · <strong id="themes-commune-badge" class="text-ccmvr_indigo"></strong>
-                        </p>
+                        <span class="text-xs font-extrabold uppercase tracking-widest text-ccmvr_orange">Constellation</span>
+                        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">Choisissez une thématique</h2>
+                        <p class="text-sm text-slate-500 mt-0.5"><strong id="themes-elu-badge" class="text-slate-700"></strong> · <strong id="themes-commune-badge" class="text-ccmvr_indigo"></strong></p>
                     </div>
                     <div class="flex items-center gap-2">
-                        <button type="button" id="btn-open-my-summary" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-indigo-50 text-ccmvr_indigo hover:bg-indigo-100 transition-colors">
-                            Ma synthèse
-                        </button>
-                        <button type="button" id="btn-finish-survey" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors">
-                            Terminer ✓
-                        </button>
+                        <button type="button" id="btn-open-my-summary" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-indigo-50 text-ccmvr_indigo hover:bg-indigo-100">Ma synthèse</button>
+                        <button type="button" id="btn-finish-survey" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">Terminer ✓</button>
                     </div>
                 </div>
-
                 <div id="constellation-stage" class="constellation-stage my-4"></div>
             </section>
 
-            <!-- ÉTAPE 4 : HUB THÉMATIQUE (NUAGE 10 POINTS + PROPOSITIONS 0-3) -->
+            <!-- ÉTAPE 4 : HUB THÉMATIQUE ADAPTATIF (ÉTAPE 1 / 2 / 3) -->
             <section class="step" id="step-theme-hub">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
                     <div class="flex items-center gap-3">
                         <div id="hub-theme-icon" class="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-2xl shrink-0"></div>
                         <div>
-                            <div class="text-xs font-extrabold uppercase tracking-widest text-ccmvr_orange" id="hub-commune-label"></div>
-                            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900" id="hub-theme-title"></h2>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-xs font-extrabold uppercase tracking-widest text-ccmvr_orange" id="hub-commune-label"></span>
+                                <span id="hub-phase-badge"></span>
+                            </div>
+                            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5" id="hub-theme-title"></h2>
                         </div>
                     </div>
-                    <button type="button" id="btn-back-to-themes" class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-700 hover:bg-slate-50 self-start sm:self-auto">
-                        ← Constellation
-                    </button>
+                    <button type="button" id="btn-back-to-themes" class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-700 hover:bg-slate-50 self-start sm:self-auto">← Constellation</button>
                 </div>
 
-                <!-- Jauge des 10 points + bouton Ajouter proposition -->
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-6">
-                    <div class="lg:col-span-8 p-4 rounded-2xl bg-white/90 border border-indigo-100 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <!-- SOUS-VUE ÉTAPE 1 : Boîte à idées individuelle (aveugle + bouton discret anti-doublon) -->
+                <div id="hub-phase-1" class="hidden space-y-5">
+                    <div class="p-5 rounded-2xl bg-gradient-to-r from-indigo-950 to-indigo-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-md">
                         <div>
-                            <div class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                                Votre capital à répartir : <span class="text-ccmvr_indigo text-sm font-extrabold"><span id="hub-points-remaining">10</span> / 10 pts restants</span>
-                            </div>
-                            <div id="hub-points-pips" class="flex flex-wrap items-center gap-1.5"></div>
+                            <div class="text-xs uppercase tracking-wider text-amber-300 font-bold">Boîte à idées individuelle</div>
+                            <div class="text-base sm:text-lg font-extrabold">Déposez jusqu’à 3 propositions concrètes sur cette thématique</div>
+                            <div class="text-xs text-indigo-200 mt-0.5">Vos propositions rejoindront le catalogue unique du territoire pour l’assemblée communale.</div>
                         </div>
-                        <button type="button" id="btn-reset-votes" class="px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 shrink-0 transition-opacity">
-                            Réinitialiser mes points
+                        <button type="button" id="btn-open-add-prop" class="px-6 py-3 rounded-full bg-ccmvr_orange hover:bg-amber-500 text-white font-extrabold text-sm shadow-lg shrink-0 flex items-center gap-2">
+                            <span>+ Déposer une idée</span>
+                            <span id="p1-prop-count" class="px-2 py-0.5 rounded-full bg-white/20 text-xs">0 / 3</span>
                         </button>
                     </div>
 
-                    <div class="lg:col-span-4 flex">
-                        <button type="button" id="btn-open-add-prop" class="btn-ccmvr w-full rounded-2xl p-4 flex items-center justify-between gap-3 text-left">
-                            <div>
-                                <div class="text-xs uppercase tracking-wider text-amber-300 font-bold">Nouvelle idée</div>
-                                <div class="font-extrabold text-sm sm:text-base">+ Proposer une action</div>
+                    <div id="p1-my-list" class="space-y-3"></div>
+
+                    <!-- Bouton discret pour les curieux (anti-doublon) -->
+                    <div class="pt-3 border-t border-slate-200/80">
+                        <button type="button" id="btn-toggle-p1-curious" class="text-xs sm:text-sm font-semibold text-slate-500 hover:text-ccmvr_indigo underline underline-offset-4 transition-colors">
+                            👀 Voir les propositions des autres élus en temps réel (pour éviter les doublons)
+                        </button>
+                        <div id="p1-curious-panel" class="hidden mt-4 p-4 rounded-2xl bg-white/80 border border-slate-200 space-y-3">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <div class="text-xs text-slate-500">Catalogue anonyme et neutre du territoire : si une idée existe déjà, cliquez sur <strong>👍</strong> pour la soutenir au lieu de la réécrire.</div>
+                                <input type="text" id="p1-search-input" placeholder="Filtrer par mot-clé..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-white sm:w-56">
                             </div>
-                            <span id="hub-prop-count" class="px-3 py-1 rounded-full bg-white/20 text-xs font-extrabold shrink-0">0 / 3</span>
-                        </button>
+                            <div id="p1-cloud-stage" class="cloud-stage"></div>
+                        </div>
                     </div>
                 </div>
 
-                <!-- Nuage collaboratif de la commune -->
-                <div class="mb-6">
-                    <div class="flex items-center justify-between mb-2 px-1">
-                        <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Nuage collaboratif de votre commune (anonyme)</span>
-                        <span class="text-xs text-slate-400">Cliquez sur une bulle pour lire le détail, ou + / − pour répartir vos 10 pts</span>
+                <!-- SOUS-VUE ÉTAPE 2 : Consolidation en assemblée communale (Panier 3 idées + Code communal) -->
+                <div id="hub-phase-2" class="hidden space-y-5">
+                    <div class="p-4 rounded-2xl bg-white border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div id="p2-lock-status" class="text-xs sm:text-sm"></div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" id="p2-unlock-btn" class="px-4 py-2 rounded-xl bg-indigo-900 text-white text-xs font-bold">🔐 Déverrouiller avec le code communal</button>
+                            <button type="button" id="p2-save-basket-btn" class="hidden px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm">💾 Enregistrer le panier officiel (3 max)</button>
+                        </div>
                     </div>
-                    <div id="hub-cloud-stage" class="cloud-stage"></div>
+
+                    <!-- Panier de la commune -->
+                    <div class="p-4 rounded-2xl bg-amber-50/70 border border-amber-200">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-amber-900">Panier consolidé de la commune</span>
+                            <span id="p2-basket-count" class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-900 text-xs font-extrabold">0 / 3</span>
+                        </div>
+                        <div id="p2-basket-list" class="space-y-2"></div>
+                    </div>
+
+                    <!-- Catalogue unique du territoire (100% neutre et anonyme) -->
+                    <div class="space-y-3">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Catalogue unique du territoire (anonyme & neutre)</span>
+                            <div class="flex gap-2">
+                                <input type="text" id="p2-search-input" placeholder="Rechercher une idée..." class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-white">
+                                <select id="p2-filter-invest" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-white"></select>
+                            </div>
+                        </div>
+                        <div id="p2-catalog-cloud" class="cloud-stage"></div>
+                        <div id="p2-catalog-list" class="space-y-2.5"></div>
+                    </div>
                 </div>
 
-                <!-- Liste rapide des fiches -->
-                <div id="hub-list-cards" class="space-y-3"></div>
+                <!-- SOUS-VUE ÉTAPE 3 : Séance Commission EPCI (Vote smartphone en direct) -->
+                <div id="hub-phase-3" class="hidden space-y-4">
+                    <div class="flex justify-end">
+                        <button type="button" id="btn-p3-refresh" class="px-3.5 py-1.5 rounded-xl bg-indigo-50 text-ccmvr_indigo text-xs font-bold">↻ Actualiser les votes</button>
+                    </div>
+                    <div id="p3-live-banner"></div>
+                    <div id="p3-items-list" class="space-y-3"></div>
+                </div>
             </section>
 
             <!-- ÉTAPE 5 : MERCI -->
             <section class="step" id="step-merci">
                 <div class="text-center py-10 max-w-xl mx-auto">
-                    <div class="w-20 h-20 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-6 text-4xl shadow-inner">
-                        ✓
-                    </div>
+                    <div class="w-20 h-20 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-6 text-4xl shadow-inner">✓</div>
                     <h2 class="text-3xl font-extrabold text-slate-900 mb-3">Merci pour votre contribution !</h2>
-                    <p class="text-slate-600 mb-6">
-                        Vos propositions et vos points sont enregistrés dans la base de votre commune. Vous pourrez revenir à tout moment pour consulter de nouvelles idées ou ajuster vos votes.
-                    </p>
+                    <p class="text-slate-600 mb-6">Vos informations ont bien été enregistrées dans la base de la CCMVR.</p>
                     <div id="merci-stats" class="flex flex-wrap justify-center gap-2 mb-8"></div>
                     <div class="flex flex-wrap justify-center gap-3">
-                        <button type="button" id="btn-merci-back-themes" class="btn-ccmvr px-7 py-3 rounded-full font-bold text-sm">
-                            Revenir aux thématiques
-                        </button>
-                        <button type="button" id="btn-merci-home" class="px-6 py-3 rounded-full border border-slate-300 bg-white font-bold text-sm text-slate-700 hover:bg-slate-50">
-                            Accueil
-                        </button>
+                        <button type="button" id="btn-merci-back-themes" class="btn-ccmvr px-7 py-3 rounded-full font-bold text-sm">Revenir aux thématiques</button>
+                        <button type="button" id="btn-merci-home" class="px-6 py-3 rounded-full border border-slate-300 bg-white font-bold text-sm text-slate-700 hover:bg-slate-50">Accueil</button>
                     </div>
                 </div>
             </section>
-
         </div>
     </main>
 
-    <!-- Toast notification -->
     <div id="toast-banner" class="hidden opacity-0 translate-y-4"></div>
+
+    <!-- Modal Code Communal (Étape 2 - Option A) -->
+    <div id="commune-code-modal" class="modal-overlay">
+        <div class="bg-white rounded-3xl p-7 max-w-sm w-full relative shadow-2xl">
+            <button type="button" id="btn-close-code-modal" class="absolute top-4 right-4 text-slate-400 hover:text-slate-700 text-xl font-bold">✕</button>
+            <h3 class="text-lg font-extrabold text-ccmvr_indigo mb-1">Code communal requis</h3>
+            <p class="text-xs text-slate-500 mb-4">Saisissez le code de <strong id="commune-code-commune"></strong> pour composer et enregistrer son panier de 3 actions.</p>
+            <form id="commune-code-form" class="space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Code d’accès communal *</label>
+                    <input type="text" id="commune-code-input" required placeholder="Ex : MONISTROL-2027" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-ccmvr_indigo focus:outline-none font-mono uppercase text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Validé par (rapporteur / élus présents)</label>
+                    <input type="text" id="commune-code-rapporteur" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-ccmvr_indigo focus:outline-none text-sm">
+                </div>
+                <button type="submit" class="btn-ccmvr w-full py-3 rounded-xl font-bold text-sm">Déverrouiller le panier</button>
+            </form>
+        </div>
+    </div>
 
     <!-- Modal QR Code agrandi -->
     <div id="qr-modal" class="modal-overlay">
@@ -320,9 +330,7 @@
             <h3 class="font-extrabold text-lg text-ccmvr_indigo mb-2">Scanner pour accéder</h3>
             <p class="text-xs text-slate-500 mb-4">Enquête Plan-guide 2026–2032 · CCMVR</p>
             <div id="qr-modal-box" class="inline-flex p-4 rounded-2xl bg-white border border-slate-200 mb-5"></div>
-            <button type="button" id="btn-download-qr-modal" class="btn-ccmvr w-full py-3 rounded-xl font-bold text-sm">
-                Télécharger le QR Code (PNG)
-            </button>
+            <button type="button" id="btn-download-qr-modal" class="btn-ccmvr w-full py-3 rounded-xl font-bold text-sm">Télécharger le QR Code (PNG)</button>
         </div>
     </div>
 
@@ -337,14 +345,13 @@
         </div>
     </div>
 
-    <!-- Modal Détail Proposition (lecture anonyme + vote) -->
+    <!-- Modal Détail Proposition -->
     <div id="prop-detail-modal" class="modal-overlay">
         <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto relative shadow-2xl">
             <button type="button" id="btn-close-detail" class="absolute top-5 right-5 text-slate-400 hover:text-slate-700 text-xl font-bold">✕</button>
             <h3 id="detail-intitule" class="text-xl sm:text-2xl font-extrabold text-slate-900 pr-8 mb-3"></h3>
             <div id="detail-badges" class="flex flex-wrap gap-2 mb-5"></div>
-
-            <div class="space-y-4 text-sm text-slate-700 mb-6">
+            <div class="space-y-4 text-sm text-slate-700 mb-5">
                 <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
                     <div class="text-xs font-bold uppercase text-slate-400 mb-1">En quoi consiste-t-elle ?</div>
                     <div id="detail-description" class="whitespace-pre-line"></div>
@@ -354,40 +361,17 @@
                     <div id="detail-besoin" class="whitespace-pre-line"></div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div class="p-3.5 rounded-xl bg-white border border-slate-200">
-                        <div class="text-[11px] font-bold uppercase text-slate-400">Communes concernées</div>
-                        <div id="detail-portee" class="font-semibold mt-0.5"></div>
-                    </div>
-                    <div class="p-3.5 rounded-xl bg-white border border-slate-200">
-                        <div class="text-[11px] font-bold uppercase text-slate-400">Financements possibles</div>
-                        <div id="detail-financements" class="font-semibold mt-0.5"></div>
-                    </div>
-                    <div class="p-3.5 rounded-xl bg-white border border-slate-200">
-                        <div class="text-[11px] font-bold uppercase text-slate-400">Acteurs à associer</div>
-                        <div id="detail-acteurs" class="font-semibold mt-0.5"></div>
-                    </div>
-                    <div class="p-3.5 rounded-xl bg-white border border-slate-200">
-                        <div class="text-[11px] font-bold uppercase text-slate-400">Indicateurs de réussite</div>
-                        <div id="detail-indicateurs" class="font-semibold mt-0.5"></div>
-                    </div>
+                    <div class="p-3.5 rounded-xl bg-white border border-slate-200"><div class="text-[11px] font-bold uppercase text-slate-400">Portée territoriale</div><div id="detail-portee" class="font-semibold mt-0.5"></div></div>
+                    <div class="p-3.5 rounded-xl bg-white border border-slate-200"><div class="text-[11px] font-bold uppercase text-slate-400">Financements possibles</div><div id="detail-financements" class="font-semibold mt-0.5"></div></div>
+                    <div class="p-3.5 rounded-xl bg-white border border-slate-200"><div class="text-[11px] font-bold uppercase text-slate-400">Acteurs à associer</div><div id="detail-acteurs" class="font-semibold mt-0.5"></div></div>
+                    <div class="p-3.5 rounded-xl bg-white border border-slate-200"><div class="text-[11px] font-bold uppercase text-slate-400">Indicateurs de réussite</div><div id="detail-indicateurs" class="font-semibold mt-0.5"></div></div>
                 </div>
             </div>
-
-            <!-- Barre de vote -->
-            <div class="p-4 rounded-2xl bg-indigo-950 text-white flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div>
-                    <div class="text-xs text-indigo-200">Score commune : <strong id="detail-total-points" class="text-white">0</strong> pts · Il vous reste <strong id="detail-remaining-points" class="text-amber-300">10</strong> pt(s)</div>
-                    <div class="text-sm font-bold mt-0.5">Vos points sur cette action : <span id="detail-my-points" class="text-amber-300 text-lg">0</span></div>
-                </div>
-                <div class="flex items-center gap-2">
-                    <button type="button" id="btn-detail-minus" class="w-11 h-11 rounded-xl bg-white/15 hover:bg-white/25 font-extrabold text-xl disabled:opacity-30">−</button>
-                    <button type="button" id="btn-detail-plus" class="px-5 h-11 rounded-xl bg-ccmvr_orange hover:bg-amber-500 font-extrabold text-sm disabled:opacity-30">+1 point</button>
-                </div>
-            </div>
+            <div id="detail-action-bar" class="hidden p-4 rounded-2xl bg-indigo-950 text-white flex flex-col sm:flex-row items-center justify-between gap-3"></div>
         </div>
     </div>
 
-    <!-- Modal Formulaire guidé en 3 étapes (Nouvelle proposition) -->
+    <!-- Modal Formulaire 3 étapes (Nouvelle proposition) -->
     <div id="prop-modal" class="modal-overlay">
         <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-2xl w-full max-h-[92vh] overflow-y-auto relative shadow-2xl">
             <div class="flex items-start justify-between gap-4 pb-4 mb-5 border-b border-slate-100">
@@ -401,25 +385,21 @@
                 </div>
             </div>
 
-            <!-- Step 1 : La proposition -->
             <div id="prop-step-1" class="space-y-4">
                 <div>
                     <div class="flex justify-between text-xs font-bold text-slate-600 mb-1">
-                        <label for="prop-intitule">1. Intitulé court (affiché dans le nuage) *</label>
+                        <label for="prop-intitule">1. Intitulé court *</label>
                         <span id="prop-intitule-count" class="text-slate-400">0/80</span>
                     </div>
-                    <input type="text" id="prop-intitule" maxlength="80" placeholder="Ex : Voie verte intercommunale Monistrol–Beauzac"
-                        class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-ccmvr_indigo focus:outline-none font-semibold">
+                    <input type="text" id="prop-intitule" maxlength="80" placeholder="Ex : Voie verte intercommunale Monistrol–Beauzac" class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-ccmvr_indigo focus:outline-none font-semibold">
                 </div>
                 <div>
                     <label for="prop-description" class="block text-xs font-bold text-slate-600 mb-1">2. En quoi consiste-t-elle concrètement ? *</label>
-                    <textarea id="prop-description" rows="3" placeholder="Ce qui serait fait, concrètement..."
-                        class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-ccmvr_indigo focus:outline-none text-sm"></textarea>
+                    <textarea id="prop-description" rows="3" placeholder="Ce qui serait fait, concrètement..." class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-ccmvr_indigo focus:outline-none text-sm"></textarea>
                 </div>
                 <div>
                     <label for="prop-besoin" class="block text-xs font-bold text-slate-600 mb-1">3. À quel besoin répond-elle, et pour qui ? *</label>
-                    <textarea id="prop-besoin" rows="2" placeholder="Habitants, communes, entreprises, associations..."
-                        class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-ccmvr_indigo focus:outline-none text-sm"></textarea>
+                    <textarea id="prop-besoin" rows="2" placeholder="Habitants, communes, entreprises, associations..." class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-ccmvr_indigo focus:outline-none text-sm"></textarea>
                 </div>
                 <div>
                     <div class="text-xs font-bold text-slate-600 mb-2">4. Quelles communes sont concernées ? *</div>
@@ -431,60 +411,34 @@
                 </div>
             </div>
 
-            <!-- Step 2 : Les moyens -->
             <div id="prop-step-2" class="hidden space-y-5">
-                <div>
-                    <div class="text-xs font-bold text-slate-600 mb-2">5. Coût d’investissement estimé *</div>
-                    <div id="prop-invest-cards" class="grid grid-cols-2 gap-2.5"></div>
-                </div>
-                <div>
-                    <div class="text-xs font-bold text-slate-600 mb-2">6. Coût de fonctionnement annuel estimé *</div>
-                    <div id="prop-fonct-cards" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
-                </div>
+                <div><div class="text-xs font-bold text-slate-600 mb-2">5. Coût d’investissement estimé *</div><div id="prop-invest-cards" class="grid grid-cols-2 gap-2.5"></div></div>
+                <div><div class="text-xs font-bold text-slate-600 mb-2">6. Coût de fonctionnement annuel estimé *</div><div id="prop-fonct-cards" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div></div>
                 <div>
                     <label for="prop-financements" class="block text-xs font-bold text-slate-600 mb-1">7. Financements possibles (facultatif)</label>
-                    <input type="text" id="prop-financements" placeholder="Subventions, partenaires, recettes..."
-                        class="w-full px-4 py-2.5 rounded-xl border-2 border-slate-200 focus:border-ccmvr_indigo focus:outline-none text-sm mb-2">
+                    <input type="text" id="prop-financements" placeholder="Subventions, partenaires, recettes..." class="w-full px-4 py-2.5 rounded-xl border-2 border-slate-200 focus:border-ccmvr_indigo focus:outline-none text-sm mb-2">
                     <div id="prop-financements-chips" class="flex flex-wrap gap-1.5"></div>
                 </div>
             </div>
 
-            <!-- Step 3 : La mise en œuvre -->
             <div id="prop-step-3" class="hidden space-y-5">
                 <div>
-                    <div class="text-xs font-bold text-slate-600 mb-2">8. Qui faudrait-il associer ? (facultatif, choix multiples)</div>
+                    <div class="text-xs font-bold text-slate-600 mb-2">8. Qui faudrait-il associer ? (facultatif)</div>
                     <div id="prop-acteurs-chips" class="flex flex-wrap gap-2"></div>
-                    <div id="prop-acteurs-autres-wrap" class="hidden mt-2.5">
-                        <input type="text" id="prop-acteurs-autres" placeholder="Précisez les autres acteurs..."
-                            class="w-full px-4 py-2.5 rounded-xl border-2 border-slate-200 focus:border-ccmvr_indigo focus:outline-none text-sm">
-                    </div>
+                    <div id="prop-acteurs-autres-wrap" class="hidden mt-2.5"><input type="text" id="prop-acteurs-autres" placeholder="Précisez les autres acteurs..." class="w-full px-4 py-2.5 rounded-xl border-2 border-slate-200 focus:border-ccmvr_indigo focus:outline-none text-sm"></div>
                 </div>
-                <div>
-                    <div class="text-xs font-bold text-slate-600 mb-2">9. À quelle échéance ? *</div>
-                    <div id="prop-echeance-cards" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
-                </div>
+                <div><div class="text-xs font-bold text-slate-600 mb-2">9. À quelle échéance ? *</div><div id="prop-echeance-cards" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div></div>
                 <div>
                     <label for="prop-indicateurs" class="block text-xs font-bold text-slate-600 mb-1">10. Comment saurons-nous que l’action a réussi ? (facultatif)</label>
-                    <input type="text" id="prop-indicateurs" placeholder="Ex : nombre de bénéficiaires, km aménagés, communes associées..."
-                        class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-ccmvr_indigo focus:outline-none text-sm">
+                    <input type="text" id="prop-indicateurs" placeholder="Ex : nombre de bénéficiaires, communes associées..." class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-ccmvr_indigo focus:outline-none text-sm">
                 </div>
-                <p class="text-[11px] text-slate-500 bg-amber-50 border border-amber-200/70 rounded-xl p-3">
-                    Information : une fois publiée, votre proposition rejoint immédiatement le nuage anonyme de votre commune pour recueillir les votes des collègues et ne pourra plus être modifiée.
-                </p>
             </div>
 
-            <!-- Pied modal -->
             <div class="flex items-center justify-between pt-5 mt-6 border-t border-slate-100">
-                <button type="button" id="btn-prop-prev" class="hidden px-5 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-600 hover:bg-slate-50">
-                    ← Précédent
-                </button>
+                <button type="button" id="btn-prop-prev" class="hidden px-5 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-600 hover:bg-slate-50">← Précédent</button>
                 <div class="ml-auto flex gap-2">
-                    <button type="button" id="btn-prop-next" class="btn-ccmvr px-7 py-2.5 rounded-full font-bold text-sm">
-                        Suivant →
-                    </button>
-                    <button type="button" id="btn-prop-submit" class="hidden px-7 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md">
-                        Publier dans le nuage ✓
-                    </button>
+                    <button type="button" id="btn-prop-next" class="btn-ccmvr px-7 py-2.5 rounded-full font-bold text-sm">Suivant →</button>
+                    <button type="button" id="btn-prop-submit" class="hidden px-7 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md">Déposer l’idée ✓</button>
                 </div>
             </div>
         </div>
@@ -503,26 +457,21 @@
         <div class="bg-white rounded-3xl p-8 max-w-sm w-full relative shadow-2xl">
             <button type="button" id="btn-close-admin-login" class="absolute top-4 right-4 text-slate-400 hover:text-slate-700 text-xl font-bold">✕</button>
             <h3 class="text-xl font-extrabold text-ccmvr_indigo mb-1">Administration CCMVR</h3>
-            <p class="text-xs text-slate-500 mb-5">Accès réservé (`admin2@ccmvr.fr` / `admin@ccmvr.fr`)</p>
-            <input type="text" id="admin-user" placeholder="Identifiant ou email"
-                class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-ccmvr_indigo focus:outline-none text-sm mb-3">
-            <input type="password" id="admin-pwd" placeholder="Mot de passe"
-                class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-ccmvr_indigo focus:outline-none text-sm mb-5">
-            <button type="button" id="btn-admin-login" class="btn-ccmvr w-full py-3 rounded-xl font-bold text-sm">
-                Déverrouiller
-            </button>
+            <p class="text-xs text-slate-500 mb-5">Accès réservé (<code>admin2@ccmvr.fr</code> / <code>admin@ccmvr.fr</code>)</p>
+            <input type="text" id="admin-user" placeholder="Identifiant ou email" class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-ccmvr_indigo focus:outline-none text-sm mb-3">
+            <input type="password" id="admin-pwd" placeholder="Mot de passe" class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-ccmvr_indigo focus:outline-none text-sm mb-5">
+            <button type="button" id="btn-admin-login" class="btn-ccmvr w-full py-3 rounded-xl font-bold text-sm">Déverrouiller</button>
         </div>
     </div>
 
-    <!-- Dashboard Admin -->
-    <div id="admin-dashboard" class="modal-overlay !p-2 sm:!p-5">
+    <!-- Dashboard Admin v2 -->
+    <div id="admin-dashboard" class="modal-overlay !p-2 sm:!p-4">
         <div class="bg-slate-50 rounded-3xl shadow-2xl w-full max-w-7xl h-[94vh] flex flex-col overflow-hidden border border-slate-200">
-            <!-- Header Admin -->
-            <div class="px-5 py-3.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div class="px-5 py-3 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-3">
                     <span class="w-9 h-9 rounded-xl bg-ccmvr_indigo text-white flex items-center justify-center font-extrabold text-sm">CG</span>
                     <div>
-                        <h2 class="font-extrabold text-base sm:text-lg text-slate-900">Pilotage Plan-guide 2026–2032</h2>
+                        <h2 class="font-extrabold text-base sm:text-lg text-slate-900">Pilotage Plan-guide 2026–2032 (3 étapes)</h2>
                         <div class="text-[11px] text-slate-500">Connecté : <span id="admin-user-email" class="font-semibold"></span></div>
                     </div>
                 </div>
@@ -532,34 +481,91 @@
                 </div>
             </div>
 
-            <!-- Barre de filtres croisés -->
-            <div class="px-5 py-3 bg-white/80 border-b border-slate-200 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2">
-                <select id="adm-filter-commune" class="px-2.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white"></select>
-                <select id="adm-filter-theme" class="px-2.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white"></select>
-                <select id="adm-filter-echeance" class="px-2.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white"></select>
-                <select id="adm-filter-invest" class="px-2.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white"></select>
-                <select id="adm-filter-portee" class="px-2.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white"></select>
-                <input type="text" id="adm-filter-search" placeholder="Recherche mot-clé, élu..."
-                    class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white">
-                <button type="button" id="btn-adm-reset-filters" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">
-                    Réinitialiser
-                </button>
+            <!-- Filtres croisés -->
+            <div class="px-5 py-2.5 bg-white/80 border-b border-slate-200 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+                <select id="adm-filter-commune" class="px-2 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white"></select>
+                <select id="adm-filter-theme" class="px-2 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white"></select>
+                <select id="adm-filter-echeance" class="px-2 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white"></select>
+                <select id="adm-filter-invest" class="px-2 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white"></select>
+                <select id="adm-filter-portee" class="px-2 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white"></select>
+                <select id="adm-filter-statut" class="px-2 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white">
+                    <option value="active">Actives uniquement</option>
+                    <option value="fusionnee">Fusionnées (doublons)</option>
+                    <option value="">Tous statuts</option>
+                </select>
+                <input type="text" id="adm-filter-search" placeholder="Mot-clé, élu..." class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs bg-white">
+                <button type="button" id="btn-adm-reset-filters" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">Réinitialiser</button>
             </div>
 
-            <!-- Onglets Admin -->
-            <div class="px-5 py-2.5 bg-slate-100/80 border-b border-slate-200 flex gap-2 overflow-x-auto">
-                <button type="button" data-admin-tab="overview" class="px-4 py-2.5 rounded-xl bg-indigo-900 text-white text-xs sm:text-sm font-bold shadow-sm whitespace-nowrap">Vue d’ensemble</button>
-                <button type="button" data-admin-tab="top3" class="px-4 py-2.5 rounded-xl text-slate-600 hover:bg-slate-200/70 text-xs sm:text-sm font-semibold whitespace-nowrap">Top 3 par commune</button>
-                <button type="button" data-admin-tab="charts" class="px-4 py-2.5 rounded-xl text-slate-600 hover:bg-slate-200/70 text-xs sm:text-sm font-semibold whitespace-nowrap">Analyses & Graphiques</button>
-                <button type="button" data-admin-tab="clouds" class="px-4 py-2.5 rounded-xl text-slate-600 hover:bg-slate-200/70 text-xs sm:text-sm font-semibold whitespace-nowrap">Nuages & Comparateur</button>
-                <button type="button" data-admin-tab="database" class="px-4 py-2.5 rounded-xl text-slate-600 hover:bg-slate-200/70 text-xs sm:text-sm font-semibold whitespace-nowrap">Base & Modération</button>
-                <button type="button" data-admin-tab="exports" class="px-4 py-2.5 rounded-xl text-slate-600 hover:bg-slate-200/70 text-xs sm:text-sm font-semibold whitespace-nowrap">Exports Commissions</button>
+            <!-- 7 Onglets Admin -->
+            <div class="px-5 py-2 bg-slate-100/80 border-b border-slate-200 flex gap-1.5 overflow-x-auto">
+                <button type="button" data-admin-tab="pilotage" class="px-3.5 py-2 rounded-xl bg-indigo-900 text-white text-xs sm:text-sm font-bold shadow-sm whitespace-nowrap">Pilotage & Codes</button>
+                <button type="button" data-admin-tab="overview" class="px-3.5 py-2 rounded-xl text-slate-600 hover:bg-slate-200/70 text-xs sm:text-sm font-semibold whitespace-nowrap">Vue d’ensemble</button>
+                <button type="button" data-admin-tab="catalogue" class="px-3.5 py-2 rounded-xl text-slate-600 hover:bg-slate-200/70 text-xs sm:text-sm font-semibold whitespace-nowrap">Catalogue & Fusion</button>
+                <button type="button" data-admin-tab="classement" class="px-3.5 py-2 rounded-xl text-slate-600 hover:bg-slate-200/70 text-xs sm:text-sm font-semibold whitespace-nowrap">Classement & Paniers</button>
+                <button type="button" data-admin-tab="commission" class="px-3.5 py-2 rounded-xl text-slate-600 hover:bg-slate-200/70 text-xs sm:text-sm font-semibold whitespace-nowrap">Séance Commission</button>
+                <button type="button" data-admin-tab="charts" class="px-3.5 py-2 rounded-xl text-slate-600 hover:bg-slate-200/70 text-xs sm:text-sm font-semibold whitespace-nowrap">Analyses & Graphiques</button>
+                <button type="button" data-admin-tab="exports" class="px-3.5 py-2 rounded-xl text-slate-600 hover:bg-slate-200/70 text-xs sm:text-sm font-semibold whitespace-nowrap">Exports Commissions</button>
             </div>
 
-            <!-- Contenu scrollable -->
             <div class="flex-1 overflow-y-auto p-5 space-y-6">
-                <!-- Panel Overview -->
-                <div id="adm-panel-overview" class="adm-tab-panel space-y-6">
+                <!-- 1. Pilotage & Codes -->
+                <div id="adm-panel-pilotage" class="adm-tab-panel space-y-5">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                        <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
+                            <div class="flex items-center justify-between">
+                                <h3 class="font-extrabold text-slate-900">Pilotage global des étapes</h3>
+                                <div class="flex gap-1.5">
+                                    <button type="button" id="adm-mode-manuel" class="px-3 py-1.5 rounded-xl text-xs font-bold">Mode Manuel</button>
+                                    <button type="button" id="adm-mode-dates" class="px-3 py-1.5 rounded-xl text-xs font-bold">Mode Auto (Dates)</button>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2.5">
+                                <button type="button" id="adm-global-p1">1. Boîte à idées</button>
+                                <button type="button" id="adm-global-p2">2. Paniers communes</button>
+                                <button type="button" id="adm-global-p3">3. Commissions</button>
+                            </div>
+                            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                                <div class="text-xs font-bold text-slate-700">Programmation automatique par dates (bascule tout le territoire automatiquement) :</div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                                    <div>
+                                        <label class="block font-semibold text-slate-500 mb-1">Passage auto → Étape 2</label>
+                                        <input type="datetime-local" id="adm-date-p2" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white">
+                                    </div>
+                                    <div>
+                                        <label class="block font-semibold text-slate-500 mb-1">Passage auto → Étape 3</label>
+                                        <input type="datetime-local" id="adm-date-p3" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white">
+                                    </div>
+                                </div>
+                                <button type="button" id="btn-save-dates" class="btn-ccmvr px-4 py-2 rounded-xl text-xs font-bold">Activer / Enregistrer les dates</button>
+                            </div>
+                        </div>
+
+                        <div class="bg-white p-5 rounded-2xl border border-slate-200">
+                            <h3 class="font-extrabold text-slate-900 mb-3">Déblocage thématique par thématique</h3>
+                            <div class="max-h-72 overflow-y-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead><tr class="text-[11px] text-slate-400 uppercase border-b"><th class="pb-2">Thématique</th><th class="pb-2">Active</th><th class="pb-2 text-right">Action</th></tr></thead>
+                                    <tbody id="adm-theme-overrides-body"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200">
+                        <h3 class="font-extrabold text-slate-900 mb-1">Codes communaux (Étape 2 — Option A)</h3>
+                        <p class="text-xs text-slate-500 mb-3">Chaque commune utilise son code pour enregistrer son panier consolidé de 3 idées.</p>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead><tr class="text-[11px] text-slate-400 uppercase border-b"><th class="pb-2">Commune</th><th class="pb-2">Code d’accès</th><th class="pb-2 text-right">Action</th></tr></thead>
+                                <tbody id="adm-codes-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Vue d'ensemble -->
+                <div id="adm-panel-overview" class="adm-tab-panel hidden space-y-6">
                     <div id="adm-kpi-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
                     <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
                         <div class="xl:col-span-5 bg-white p-4 rounded-2xl border border-slate-200">
@@ -567,116 +573,52 @@
                             <div id="adm-map-container"></div>
                         </div>
                         <div class="xl:col-span-7 bg-white p-4 rounded-2xl border border-slate-200 overflow-x-auto">
-                            <h3 class="font-extrabold text-sm text-slate-800 mb-3">Matrice 14 Communes × 12 Thématiques (cliquer une cellule → Top 3)</h3>
+                            <h3 class="font-extrabold text-sm text-slate-800 mb-3">Matrice 14 Communes × 12 Thématiques</h3>
                             <div id="adm-matrix-container"></div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Panel Top 3 -->
-                <div id="adm-panel-top3" class="adm-tab-panel hidden space-y-4">
-                    <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200">
-                        <div>
-                            <h3 class="font-extrabold text-slate-900">Classement Top 3 issu des votes communaux</h3>
-                            <p class="text-xs text-slate-500">Trié par total de points (puis nombre de votants en cas d’égalité).</p>
-                        </div>
+                <!-- 3. Catalogue & Fusion doublons -->
+                <div id="adm-panel-catalogue" class="adm-tab-panel hidden bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
+                    <div id="adm-merge-bar" class="hidden p-3.5 rounded-2xl bg-amber-50 border border-amber-300 flex flex-wrap items-center justify-between gap-3">
+                        <div class="text-xs sm:text-sm font-bold text-amber-950"><span id="adm-merge-count">0</span> idée(s) sélectionnée(s) pour fusion anti-doublon</div>
                         <div class="flex gap-2">
-                            <button type="button" id="adm-top3-mode-commune" class="px-3.5 py-2 rounded-xl bg-indigo-900 text-white text-xs font-bold">Vue par Commune</button>
-                            <button type="button" id="adm-top3-mode-theme" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Vue par Thématique</button>
+                            <button type="button" id="btn-clear-merge" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold">Annuler</button>
+                            <button type="button" id="btn-open-merge-modal" class="px-4 py-1.5 rounded-xl bg-ccmvr_indigo text-white text-xs font-extrabold">🔗 Fusionner les doublons</button>
                         </div>
                     </div>
-                    <div id="adm-top3-container"></div>
-                </div>
 
-                <!-- Panel Charts -->
-                <div id="adm-panel-charts" class="adm-tab-panel hidden grid grid-cols-1 lg:grid-cols-2 gap-5">
-                    <div class="bg-white p-5 rounded-2xl border border-slate-200">
-                        <h3 class="font-bold text-sm text-slate-800 mb-3">Propositions & Points cumulés par thématique</h3>
-                        <canvas id="chart-themes"></canvas>
-                    </div>
-                    <div class="bg-white p-5 rounded-2xl border border-slate-200">
-                        <h3 class="font-bold text-sm text-slate-800 mb-3">Projection PPI indicative par thématique et échéance (k€ médian)</h3>
-                        <canvas id="chart-ppi"></canvas>
-                    </div>
-                    <div class="bg-white p-5 rounded-2xl border border-slate-200">
-                        <h3 class="font-bold text-sm text-slate-800 mb-3">Répartition des coûts d’investissement</h3>
-                        <div class="max-w-xs mx-auto"><canvas id="chart-invest"></canvas></div>
-                    </div>
-                    <div class="bg-white p-5 rounded-2xl border border-slate-200">
-                        <h3 class="font-bold text-sm text-slate-800 mb-3">Répartition des coûts de fonctionnement annuel</h3>
-                        <canvas id="chart-fonct"></canvas>
-                    </div>
-                    <div class="bg-white p-5 rounded-2xl border border-slate-200">
-                        <div class="flex items-center justify-between mb-3">
-                            <h3 class="font-bold text-sm text-slate-800">Radar comparatif Commune vs Moyenne CCMVR</h3>
-                            <select id="adm-radar-commune" class="px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-semibold"></select>
-                        </div>
-                        <canvas id="chart-radar"></canvas>
-                    </div>
-                    <div class="bg-white p-5 rounded-2xl border border-slate-200">
-                        <h3 class="font-bold text-sm text-slate-800 mb-3">Portée territoriale & Acteurs à associer</h3>
-                        <canvas id="chart-portee"></canvas>
-                    </div>
-                </div>
-
-                <!-- Panel Clouds & Comparator -->
-                <div id="adm-panel-clouds" class="adm-tab-panel hidden space-y-6">
-                    <div class="bg-white p-5 rounded-2xl border border-slate-200">
-                        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-                            <h3 class="font-extrabold text-slate-900">Aperçu du nuage pondéré par commune</h3>
-                            <div class="flex flex-wrap gap-2">
-                                <select id="adm-cloud-commune" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold"></select>
-                                <select id="adm-cloud-theme" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold"></select>
-                            </div>
-                        </div>
-                        <div id="adm-cloud-preview" class="rounded-2xl bg-slate-50 border border-dashed border-slate-300 p-4"></div>
-                    </div>
-
-                    <div class="bg-white p-5 rounded-2xl border border-slate-200">
-                        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-                            <h3 class="font-extrabold text-slate-900">Comparateur intercommunal (côte à côte)</h3>
-                            <div class="flex flex-wrap gap-2">
-                                <select id="adm-comp-theme" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold"></select>
-                                <select id="adm-comp-c1" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold"></select>
-                                <select id="adm-comp-c2" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold"></select>
-                                <select id="adm-comp-c3" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold"></select>
-                            </div>
-                        </div>
-                        <div id="adm-comp-result" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
-                    </div>
-                </div>
-
-                <!-- Panel Database & Moderation -->
-                <div id="adm-panel-database" class="adm-tab-panel hidden bg-white p-5 rounded-2xl border border-slate-200">
-                    <div class="flex items-center gap-2 mb-4 pb-3 border-b border-slate-100">
-                        <button type="button" id="adm-subtab-props" class="px-3.5 py-2 rounded-xl bg-indigo-900 text-white text-xs font-bold">Propositions (avec auteurs)</button>
+                    <div class="flex items-center gap-2 pb-3 border-b border-slate-100">
+                        <button type="button" id="adm-subtab-props" class="px-3.5 py-2 rounded-xl bg-indigo-900 text-white text-xs font-bold">Catalogue des idées (auteurs visibles)</button>
                         <button type="button" id="adm-subtab-elus" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Suivi des Élus participants</button>
                     </div>
+
                     <div id="adm-props-wrap" class="overflow-x-auto">
                         <table class="w-full text-left border-collapse">
                             <thead>
                                 <tr class="text-[11px] uppercase text-slate-400 border-b border-slate-200">
+                                    <th class="pb-2 px-2 text-center">Fusion</th>
                                     <th class="pb-2 px-2">Commune</th>
                                     <th class="pb-2 px-2">Thème</th>
                                     <th class="pb-2 px-2">Auteur</th>
                                     <th class="pb-2 px-2">Intitulé</th>
-                                    <th class="pb-2 px-2 text-center">Score</th>
+                                    <th class="pb-2 px-2 text-center">Soutiens</th>
                                     <th class="pb-2 px-2">Invest.</th>
-                                    <th class="pb-2 px-2">Échéance</th>
                                     <th class="pb-2 px-2 text-right">Actions</th>
                                 </tr>
                             </thead>
                             <tbody id="adm-tbody-props"></tbody>
                         </table>
                     </div>
+
                     <div id="adm-elus-wrap" class="hidden overflow-x-auto">
                         <table class="w-full text-left border-collapse">
                             <thead>
                                 <tr class="text-[11px] uppercase text-slate-400 border-b border-slate-200">
                                     <th class="pb-2 px-2">Commune</th>
                                     <th class="pb-2 px-2">Élu</th>
-                                    <th class="pb-2 px-2">Propositions</th>
-                                    <th class="pb-2 px-2">Points attribués</th>
+                                    <th class="pb-2 px-2">Idées déposées</th>
                                     <th class="pb-2 px-2">Dernière activité</th>
                                 </tr>
                             </thead>
@@ -685,34 +627,93 @@
                     </div>
                 </div>
 
-                <!-- Panel Exports -->
-                <div id="adm-panel-exports" class="adm-tab-panel hidden grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div class="bg-white p-6 rounded-2xl border border-slate-200 flex flex-col justify-between">
+                <!-- 4. Classement & Paniers -->
+                <div id="adm-panel-classement" class="adm-tab-panel hidden space-y-4">
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
                         <div>
-                            <div class="text-2xl mb-2">📊</div>
-                            <h3 class="font-extrabold text-slate-900 mb-1">Export Complet (.csv)</h3>
-                            <p class="text-xs text-slate-500 mb-5">Toutes les propositions filtrées avec auteur, scores, coûts, portées, partenaires et indicateurs (encodage Excel UTF-8 BOM).</p>
+                            <h3 class="font-extrabold text-slate-900">Consolidation des paniers communaux (Étape 2 → Étape 3)</h3>
+                            <p class="text-xs text-slate-500">Visualisez les idées les plus soutenues par les communes ou le détail des choix de chaque commune.</p>
                         </div>
-                        <button type="button" id="btn-exp-all" class="btn-ccmvr py-3 rounded-xl font-bold text-xs">Télécharger CSV Complet</button>
+                        <div class="flex gap-2">
+                            <button type="button" id="adm-rank-mode-soutiens" class="px-3.5 py-2 rounded-xl text-xs font-bold">Classement par soutiens communaux</button>
+                            <button type="button" id="adm-rank-mode-communes" class="px-3.5 py-2 rounded-xl text-xs font-bold">Vue par Commune (paniers)</button>
+                        </div>
                     </div>
-                    <div class="bg-white p-6 rounded-2xl border border-slate-200 flex flex-col justify-between">
-                        <div>
-                            <div class="text-2xl mb-2">🏆</div>
-                            <h3 class="font-extrabold text-slate-900 mb-1">Top 3 & Grille d’analyse (Slide 35)</h3>
-                            <p class="text-xs text-slate-500 mb-5">Extrait les 3 premières propositions de chaque commune × thématique avec les colonnes vierges de la grille d’analyse en commission.</p>
+                    <div id="adm-classement-container"></div>
+                </div>
+
+                <!-- 5. Séance Commission (Vidéoprojecteur + Live + Grille Slide 35) -->
+                <div id="adm-panel-commission" class="adm-tab-panel hidden">
+                    <div id="adm-comm-panel-wrap" class="space-y-5">
+                        <div class="bg-white p-5 rounded-2xl border border-slate-200 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+                            <div class="space-y-2">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <select id="adm-comm-theme-select" class="px-3.5 py-2 rounded-xl border-2 border-indigo-200 text-sm font-bold text-indigo-950 bg-white"></select>
+                                    <button type="button" id="btn-comm-toggle-live"></button>
+                                    <button type="button" id="btn-comm-fullscreen" class="px-3.5 py-2.5 rounded-xl bg-slate-800 text-white text-xs font-bold">🖥️ Plein écran vidéoprojecteur</button>
+                                </div>
+                                <div class="text-xs text-slate-600">Top 3 Commission retenu sur cette thématique : <strong id="adm-comm-top3-count" class="text-ccmvr_indigo">0 / 3</strong></div>
+                            </div>
+                            <div class="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                                <div id="adm-comm-qrcode" class="bg-white p-1.5 rounded-xl border border-slate-200"></div>
+                                <div class="text-xs max-w-[200px]">
+                                    <div class="font-extrabold text-ccmvr_indigo">QR Vote Séance</div>
+                                    <div id="adm-comm-qr-url" class="text-[10px] text-slate-400 break-all mt-0.5"></div>
+                                </div>
+                            </div>
                         </div>
-                        <button type="button" id="btn-exp-top3" class="px-4 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs">Télécharger Grille Top 3 (.csv)</button>
+                        <div id="adm-comm-list" class="space-y-4"></div>
                     </div>
-                    <div class="bg-white p-6 rounded-2xl border border-slate-200 flex flex-col justify-between">
-                        <div>
-                            <div class="text-2xl mb-2">🗺️</div>
-                            <h3 class="font-extrabold text-slate-900 mb-1">Matrice 14 × 12 (.csv)</h3>
-                            <p class="text-xs text-slate-500 mb-5">Tableau croisé synthétique du nombre de propositions et de points par commune et par thématique.</p>
-                        </div>
-                        <button type="button" id="btn-exp-matrix" class="px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs">Télécharger Matrice (.csv)</button>
+                </div>
+
+                <!-- 6. Graphiques -->
+                <div id="adm-panel-charts" class="adm-tab-panel hidden grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200"><h3 class="font-bold text-sm text-slate-800 mb-3">Idées actives & Soutiens communaux par thématique</h3><canvas id="chart-themes"></canvas></div>
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200"><h3 class="font-bold text-sm text-slate-800 mb-3">Projection PPI indicative (k€ médian)</h3><canvas id="chart-ppi"></canvas></div>
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200"><h3 class="font-bold text-sm text-slate-800 mb-3">Répartition coûts d’investissement</h3><div class="max-w-xs mx-auto"><canvas id="chart-invest"></canvas></div></div>
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200"><h3 class="font-bold text-sm text-slate-800 mb-3">Répartition fonctionnement annuel</h3><canvas id="chart-fonct"></canvas></div>
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200">
+                        <div class="flex items-center justify-between mb-3"><h3 class="font-bold text-sm text-slate-800">Radar Commune vs Moyenne CCMVR</h3><select id="adm-radar-commune" class="px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-semibold"></select></div>
+                        <canvas id="chart-radar"></canvas>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200"><h3 class="font-bold text-sm text-slate-800 mb-3">Portée territoriale & Acteurs à associer</h3><canvas id="chart-portee"></canvas></div>
+                </div>
+
+                <!-- 7. Exports -->
+                <div id="adm-panel-exports" class="adm-tab-panel hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 flex flex-col justify-between">
+                        <div><div class="text-2xl mb-2">📋</div><h3 class="font-extrabold text-slate-900 mb-1">Grille d’analyse Commissions (Slide 35)</h3><p class="text-xs text-slate-500 mb-4">Idées classées par soutiens communaux, votes commission et colonnes de la grille d’analyse.</p></div>
+                        <button type="button" id="btn-exp-grille" class="btn-ccmvr py-2.5 rounded-xl font-bold text-xs">Télécharger Grille Slide 35 (.csv)</button>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 flex flex-col justify-between">
+                        <div><div class="text-2xl mb-2">📊</div><h3 class="font-extrabold text-slate-900 mb-1">Catalogue complet (.csv)</h3><p class="text-xs text-slate-500 mb-4">Toutes les idées (actives + doublons fusionnés), auteurs, coûts et financements.</p></div>
+                        <button type="button" id="btn-exp-all" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs">Télécharger Catalogue (.csv)</button>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 flex flex-col justify-between">
+                        <div><div class="text-2xl mb-2">🧺</div><h3 class="font-extrabold text-slate-900 mb-1">Paniers des 14 communes (.csv)</h3><p class="text-xs text-slate-500 mb-4">Les 3 choix consolidés par commune et par thématique.</p></div>
+                        <button type="button" id="btn-exp-paniers" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs">Télécharger Paniers (.csv)</button>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 flex flex-col justify-between">
+                        <div><div class="text-2xl mb-2">🗺️</div><h3 class="font-extrabold text-slate-900 mb-1">Matrice 14 × 12 (.csv)</h3><p class="text-xs text-slate-500 mb-4">Synthèse avancement idées et paniers sur tout le territoire.</p></div>
+                        <button type="button" id="btn-exp-matrix" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs">Télécharger Matrice (.csv)</button>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 flex flex-col justify-between">
+                        <div><div class="text-2xl mb-2">🔐</div><h3 class="font-extrabold text-slate-900 mb-1">Codes communaux (.csv)</h3><p class="text-xs text-slate-500 mb-4">Récapitulatif des 14 codes d’accès à transmettre aux Maires/DGS pour l’Étape 2.</p></div>
+                        <button type="button" id="btn-exp-codes" class="px-4 py-2.5 rounded-xl bg-indigo-50 text-ccmvr_indigo hover:bg-indigo-100 font-bold text-xs">Télécharger Codes (.csv)</button>
                     </div>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Modal Fusion Doublons -->
+    <div id="admin-merge-modal" class="modal-overlay !z-[110]">
+        <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-xl w-full max-h-[88vh] overflow-y-auto relative shadow-2xl">
+            <button type="button" id="btn-close-merge-modal" class="absolute top-4 right-4 text-slate-400 hover:text-slate-700 text-xl font-bold">✕</button>
+            <h3 class="text-lg font-extrabold text-ccmvr_indigo mb-1">Fusionner les doublons sélectionnés</h3>
+            <p class="text-xs text-slate-500 mb-4">Choisissez la proposition principale à conserver dans le catalogue. Les autres seront archivées en « fusionnée » et leurs soutiens/paniers seront automatiquement transférés.</p>
+            <div id="merge-target-options" class="space-y-2.5 mb-5"></div>
+            <button type="button" id="btn-confirm-merge" class="btn-ccmvr w-full py-3 rounded-xl font-bold text-sm">Confirmer la fusion</button>
         </div>
     </div>
 
@@ -723,66 +724,38 @@
             <h3 class="text-lg font-extrabold text-ccmvr_indigo mb-4">Modifier la proposition</h3>
             <form id="admin-edit-form" class="space-y-3 text-sm">
                 <input type="hidden" id="edit-prop-id">
-                <div>
-                    <label class="block text-xs font-bold text-slate-500 mb-1">Intitulé</label>
-                    <input type="text" id="edit-intitule" required class="w-full px-3 py-2 rounded-xl border border-slate-300">
-                </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-500 mb-1">Description</label>
-                    <textarea id="edit-description" rows="3" required class="w-full px-3 py-2 rounded-xl border border-slate-300"></textarea>
-                </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-500 mb-1">Besoin / Publics</label>
-                    <textarea id="edit-besoin" rows="2" required class="w-full px-3 py-2 rounded-xl border border-slate-300"></textarea>
-                </div>
+                <div><label class="block text-xs font-bold text-slate-500 mb-1">Intitulé</label><input type="text" id="edit-intitule" required class="w-full px-3 py-2 rounded-xl border border-slate-300"></div>
+                <div><label class="block text-xs font-bold text-slate-500 mb-1">Description</label><textarea id="edit-description" rows="3" required class="w-full px-3 py-2 rounded-xl border border-slate-300"></textarea></div>
+                <div><label class="block text-xs font-bold text-slate-500 mb-1">Besoin / Publics</label><textarea id="edit-besoin" rows="2" required class="w-full px-3 py-2 rounded-xl border border-slate-300"></textarea></div>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block text-xs font-bold text-slate-500 mb-1">Investissement</label>
                         <select id="edit-invest" class="w-full px-3 py-2 rounded-xl border border-slate-300">
-                            <option value="< 50 k€">&lt; 50 k€</option>
-                            <option value="50 à 200 k€">50 à 200 k€</option>
-                            <option value="> 200 k€">&gt; 200 k€</option>
-                            <option value="Je ne sais pas">Je ne sais pas</option>
+                            <option value="< 50 k€">&lt; 50 k€</option><option value="50 à 200 k€">50 à 200 k€</option><option value="> 200 k€">&gt; 200 k€</option><option value="Je ne sais pas">Je ne sais pas</option>
                         </select>
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-500 mb-1">Fonctionnement</label>
                         <select id="edit-fonct" class="w-full px-3 py-2 rounded-xl border border-slate-300">
-                            <option value="Aucun">Aucun</option>
-                            <option value="< 10 k€">&lt; 10 k€</option>
-                            <option value="10 à 50 k€">10 à 50 k€</option>
-                            <option value="> 50 k€">&gt; 50 k€</option>
-                            <option value="Je ne sais pas">Je ne sais pas</option>
+                            <option value="Aucun">Aucun</option><option value="< 10 k€">&lt; 10 k€</option><option value="10 à 50 k€">10 à 50 k€</option><option value="> 50 k€">&gt; 50 k€</option><option value="Je ne sais pas">Je ne sais pas</option>
                         </select>
                     </div>
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-500 mb-1">Échéance</label>
                     <select id="edit-echeance" class="w-full px-3 py-2 rounded-xl border border-slate-300">
-                        <option value="Début de mandat (2026-2027)">Début de mandat (2026-2027)</option>
-                        <option value="Milieu de mandat (2028-2029)">Milieu de mandat (2028-2029)</option>
-                        <option value="Fin de mandat (2030-2032)">Fin de mandat (2030-2032)</option>
+                        <option value="Début de mandat (2026-2027)">Début de mandat (2026-2027)</option><option value="Milieu de mandat (2028-2029)">Milieu de mandat (2028-2029)</option><option value="Fin de mandat (2030-2032)">Fin de mandat (2030-2032)</option>
                     </select>
                 </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-500 mb-1">Financements possibles</label>
-                    <input type="text" id="edit-financements" class="w-full px-3 py-2 rounded-xl border border-slate-300">
-                </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-500 mb-1">Indicateurs</label>
-                    <input type="text" id="edit-indicateurs" class="w-full px-3 py-2 rounded-xl border border-slate-300">
-                </div>
-                <div class="pt-3 flex justify-end">
-                    <button type="submit" class="btn-ccmvr px-6 py-2.5 rounded-xl font-bold text-sm">Enregistrer</button>
-                </div>
+                <div><label class="block text-xs font-bold text-slate-500 mb-1">Financements</label><input type="text" id="edit-financements" class="w-full px-3 py-2 rounded-xl border border-slate-300"></div>
+                <div><label class="block text-xs font-bold text-slate-500 mb-1">Indicateurs</label><input type="text" id="edit-indicateurs" class="w-full px-3 py-2 rounded-xl border border-slate-300"></div>
+                <div class="pt-3 flex justify-end"><button type="submit" class="btn-ccmvr px-6 py-2.5 rounded-xl font-bold text-sm">Enregistrer</button></div>
             </form>
         </div>
     </div>
 
-    <!-- Zone dédiée à l'impression Fiche Action (Slide 41) -->
     <div id="print-fiche-container" class="hidden"></div>
 
-    <!-- Scripts applicatifs -->
     <script src="./js/config.js"></script>
     <script src="./js/map-data.js"></script>
     <script src="./js/api.js"></script>

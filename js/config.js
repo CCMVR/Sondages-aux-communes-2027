@@ -1,4 +1,4 @@
-// Configuration centrale de l'application Plan-guide CCMVR 2026-2032
+// Configuration centrale de l'application Plan-guide CCMVR 2026-2032 (v2)
 window.CCMVR_CONFIG = (function () {
     const SUPABASE_URL = 'https://bnloivgpihtsxydjkgyc.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_fbKnhaRTGyEX-5efiKHpuQ_PngXFvvt';
@@ -34,6 +34,30 @@ window.CCMVR_CONFIG = (function () {
         { id: 'cooperation_mutualisation', label: 'Coopération-mutualisation', shortLabel: 'Coopération', icon: '🔗', color: '#7c3aed' },
         { id: 'logement_pvd', label: 'Logement-PVD', shortLabel: 'Logement-PVD', icon: '🏘️', color: '#db2777' }
     ];
+
+    const PHASES_META = {
+        1: {
+            num: 1,
+            short: 'Étape 1',
+            title: 'Boîte à idées individuelle',
+            desc: 'Chaque élu dépose de 0 à 3 propositions par thématique (à l’aveugle, avec aperçu anti-doublon optionnel).',
+            badgeClass: 'bg-indigo-100 text-indigo-900 border-indigo-200'
+        },
+        2: {
+            num: 2,
+            short: 'Étape 2',
+            title: 'Consolidation en assemblée communale',
+            desc: 'Chaque commune choisit son panier de 3 idées par thématique dans le catalogue unique du territoire.',
+            badgeClass: 'bg-amber-100 text-amber-900 border-amber-200'
+        },
+        3: {
+            num: 3,
+            short: 'Étape 3',
+            title: 'Arbitrage en commission EPCI',
+            desc: 'Classement par soutiens communaux, vote en séance de commission et passage dans la grille d’analyse.',
+            badgeClass: 'bg-emerald-100 text-emerald-900 border-emerald-200'
+        }
+    };
 
     const PORTEE_OPTIONS = [
         { value: 'notre_commune', label: 'Notre commune', desc: 'Action localisée sur notre territoire communal' },
@@ -82,6 +106,9 @@ window.CCMVR_CONFIG = (function () {
         { value: 'Fin de mandat (2030-2032)', short: '2030-2032', label: 'Fin de mandat', badge: 'Perspective long terme' }
     ];
 
+    const ENJEUX_CCMVR = ['Éthique', 'Ambition', 'Conviction', 'Exigence'];
+    const DECISIONS_COMMISSION = ['Retenue', 'À reformuler', 'À redimensionner', 'Renvoyée aux communes', 'Écartée'];
+
     function getThemeById(id) {
         return THEMATIQUES.find(t => t.id === id) || { id, label: id, shortLabel: id, icon: '📌', color: '#42396b' };
     }
@@ -111,14 +138,17 @@ window.CCMVR_CONFIG = (function () {
         SUPABASE_KEY,
         COMMUNES,
         THEMATIQUES,
+        PHASES_META,
         PORTEE_OPTIONS,
         COUT_INVESTISSEMENT,
         COUT_FONCTIONNEMENT,
         FINANCEMENTS_SUGGESTIONS,
         ACTEURS_OPTIONS,
         ECHEANCES,
+        ENJEUX_CCMVR,
+        DECISIONS_COMMISSION,
         MAX_PROPOSITIONS_PAR_ELU: 3,
-        MAX_POINTS_PAR_THEME: 10,
+        MAX_PANIER_COMMUNE: 3,
         getThemeById,
         escapeHtml,
         formatPortee

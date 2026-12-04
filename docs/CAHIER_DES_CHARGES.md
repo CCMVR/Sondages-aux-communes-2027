@@ -1,92 +1,53 @@
-# Cahier des Charges — Enquête auprès des communes (Plan-guide 2026–2032)
+# Cahier des Charges — Enquête auprès des communes (Plan-guide 2026–2032, v2)
 
-## 1. Contexte et objectif
-Dans le cadre du **Plan-guide du mandat 2026–2032** de la Communauté de Communes Marches du Velay Rochebaron (CCMVR), les commissions travaillent au premier semestre 2027 à l'identification de **3 actions ou projets nouveaux prioritaires par thématique**, destinés à être analysés puis inscrits au Plan Pluriannuel d'Investissement (PPI).
+## 1. Contexte et problématique résolue
+Dans le cadre du **Plan-guide du mandat 2026–2032** de la CCMVR (pages 34–37), chaque commune doit présenter **3 propositions par thématique** pour alimenter les commissions au 1er semestre 2027.
 
-L'application répond à la méthodologie décrite en **pages 34 à 37** du Plan-guide :
-- Recueillir auprès des élus des **14 communes** leurs propositions d'actions concrètes sur **12 thématiques**.
-- Permettre aux élus d'une même commune de visualiser les propositions de leur commune dans un **nuage collaboratif** et de répartir **10 points** par thématique afin de faire émerger les **3 priorités communales**.
-- Outiller l'administration et les commissions (tableaux de bord, analyses croisées, Top 3, exports vers la grille d'analyse page 35 et fiches actions page 41).
-
----
-
-## 2. Périmètre territorial et thématique
-
-### Les 14 communes membres
-1. Bas-en-Basset
-2. Beauzac
-3. Boisset
-4. La Chapelle-d'Aurec
-5. Les Villettes
-6. Malvalette
-7. Monistrol-sur-Loire
-8. Saint-André-de-Chalencon
-9. Saint-Pal-de-Chalencon
-10. Saint-Pal-de-Mons
-11. Sainte-Sigolène
-12. Solignac-sous-Roche
-13. Tiranges
-14. Valprivas
-
-### Les 12 thématiques (page 36)
-1. Eau Assainissement
-2. Environnement-Énergie
-3. Enfance jeunesse et solidarité
-4. Sport et culture
-5. Mobilité
-6. Économie
-7. Tourisme
-8. GEMAPI
-9. Bâtiment-Travaux
-10. Déchets
-11. Coopération-mutualisation
-12. Logement-PVD
+Afin d'éviter la saisie de **504 textes libres isolés** (14 communes × 12 thématiques × 3 propositions) nécessitant un lourd retraitement manuel par les services, l'application met en œuvre une **méthode outillée en 3 étapes autour d'un catalogue territorial unique** :
+1. **Boîte à idées individuelle** : les élus déposent leurs idées structurées en ligne.
+2. **Consolidation en assemblée communale** : chaque commune choisit son panier de 3 idées dans le catalogue commun unique du territoire (fusion des doublons à la source).
+3. **Arbitrage en commission EPCI** : classement automatique par nombre de communes soutenant chaque idée, vote en séance et passage dans la grille d'analyse (page 35).
 
 ---
 
-## 3. Règles métier côté Élus
+## 2. Périmètre : 14 communes et 12 thématiques
 
-| Règle | Comportement retenu |
-| :--- | :--- |
-| **Identification commune** | Sélection visuelle sur la carte SVG interactive des 14 communes (ou pastille rapide). |
-| **Identification élu** | Sélection d'un profil existant dans la commune ou création via `Prénom` + `Nom` complet (sans mot de passe, reprise immédiate depuis Supabase). |
-| **Cloisonnement** | Un élu ne voit **que** les propositions de sa commune. Il ne voit jamais les propositions des autres communes. |
-| **Anonymat entre collègues** | Les propositions dans le nuage de la commune sont **anonymes** (seul un badge discret « Ma proposition » identifie ses propres créations ; le nom complet de l'auteur est visible uniquement en Admin). |
-| **Quota de propositions** | **0 à 3 propositions** maximum par élu et par thématique. Un élu peut se contenter de voter (0 proposition). |
-| **Immutabilité** | Une fois validée, une proposition rejoint le nuage de la commune et **ne peut plus être modifiée ni supprimée par l'élu** (modération réservée à l'Admin). |
-| **Capital de votes** | **10 points par élu et par thématique**, répartissables librement par simples clics (`+1` / `-1`), y compris plusieurs points sur une même proposition, pour ses propres idées comme pour celles des autres élus de la commune. |
-| **Priorisation (Q11)** | Remplacée naturellement par l'attribution des points dans le nuage collaboratif afin de dégager le **Top 3** de la commune sans doublon de saisie. |
+### 14 communes membres
+Bas-en-Basset, Beauzac, Boisset, La Chapelle-d'Aurec, Les Villettes, Malvalette, Monistrol-sur-Loire, Saint-André-de-Chalencon, Saint-Pal-de-Chalencon, Saint-Pal-de-Mons, Sainte-Sigolène, Solignac-sous-Roche, Tiranges, Valprivas.
+
+### 12 thématiques (page 36)
+Eau Assainissement, Environnement-Énergie, Enfance jeunesse et solidarité, Sport et culture, Mobilité, Économie, Tourisme, GEMAPI, Bâtiment-Travaux, Déchets, Coopération-mutualisation, Logement-PVD.
 
 ---
 
-## 4. Structure d'une fiche proposition (page 37)
+## 3. Règles métier détaillées par étape
 
-Formulaire guidé en **3 étapes** courtes :
+### Pilotage des étapes (Administration uniquement)
+- **Mode manuel global** : bascule en 1 clic sur Étape 1, 2 ou 3 pour tout le territoire.
+- **Mode automatique par dates** : passage automatique à l'Étape 2 puis à l'Étape 3 aux dates/heures programmées.
+- **Dérogation par thématique** : possibilité de forcer individuellement une thématique en Étape 1, 2 ou 3 selon le calendrier de chaque commission.
 
-### Étape 1 — La proposition
-- **Q1. Intitulé** *(obligatoire, max 80 car.)* — Sert de libellé dans le nuage collaboratif.
-- **Q2. En quoi consiste-t-elle ?** *(obligatoire)* — Description concrète de l'action.
-- **Q3. À quel besoin répond-elle, et pour qui ?** *(obligatoire)* — Publics cibles (habitants, communes, entreprises, associations...).
-- **Q4. Quelles communes sont concernées ?** *(obligatoire)* — `Notre commune`, `Plusieurs communes` (multi-sélection parmi les 14 communes) ou `Toutes les communes`.
+### Étape 1 — Boîte à idées individuelle
+- **Identification** : clic sur la commune sur la carte SVG + Prénom et Nom (sauvegarde individuelle Supabase sans mot de passe).
+- **Quota** : **0 à 3 propositions** actives par élu et par thématique, non modifiables/supprimables par l'élu après envoi.
+- **Mode aveugle par défaut** : l'élu ne voit que ses propres idées.
+- **Aperçu anti-doublon à la demande** : un bouton discret *« Voir les propositions des autres élus en temps réel pour éviter les doublons »* déplie le nuage territorial neutre/anonyme avec un bouton de soutien `👍 Moi aussi`.
 
-### Étape 2 — Les moyens
-- **Q5. Coût d'investissement estimé** *(obligatoire)* — `< 50 k€`, `50 à 200 k€`, `> 200 k€`, `Je ne sais pas`.
-- **Q6. Coût de fonctionnement annuel estimé** *(obligatoire)* — `Aucun`, `< 10 k€`, `10 à 50 k€`, `> 50 k€`, `Je ne sais pas`.
-- **Q7. Financements possibles** *(facultatif)* — Champ texte + suggestions rapides cliquables (`DETR`, `DSIL`, `Département 43`, `Région AuRA`, `Fonds Vert`, `Europe / LEADER`).
+### Étape 2 — Consolidation en assemblée communale
+- **Catalogue unique neutre et anonyme** : toutes les idées actives du territoire (après fusion éventuelle des doublons par l'Admin) sont affichées **sans mention de l'auteur ni de la commune d'origine**.
+- **Consultation libre, modification protégée** : tout le monde peut consulter le catalogue ; un **code communal simple** (1 code par commune, géré en Admin) déverrouille la constitution et la sauvegarde du **panier officiel de 3 idées** (rangs 1, 2, 3) de la commune.
 
-### Étape 3 — La mise en œuvre
-- **Q8. Qui faudrait-il associer ?** *(facultatif, choix multiples)* — `Communes`, `Habitants`, `Entreprises`, `Associations`, `Autres` (+ champ `Précisez` dynamique).
-- **Q9. À quelle échéance ?** *(obligatoire)* — `Début de mandat (2026-2027)`, `Milieu de mandat (2028-2029)`, `Fin de mandat (2030-2032)`.
-- **Q10. Comment saurons-nous que l'action a réussi ?** *(facultatif)* — 1 ou 2 indicateurs de réussite.
+### Étape 3 — Arbitrage en commission EPCI
+- **Agrégation automatique** : chaque idée affiche le nombre et la liste des communes qui l'ont retenue dans leur panier (*ex. 8 communes sur 14*).
+- **Double mode en séance** :
+  - **Vote smartphone en direct** (lorsque l'Admin ouvre la session live sur une thématique, accessible via QR Code `#commission=<theme>` ou depuis la constellation) : vote `Pour` / `Contre` / `Abstention` par idée.
+  - **Mode Animateur / Vidéoprojecteur (Admin)** : suivi temps réel des voix smartphones + saisie manuelle optionnelle + désignation du **Top 3 Commission** + remplissage de la **Grille d'analyse (page 35)** (Compétence CCMVR, Enjeux *Éthique / Ambition / Conviction / Exigence*, Cohérence financière, Décision, Indicateurs).
 
 ---
 
-## 5. Tableau de bord Administrateur
-- **Comptes autorisés** : `admin2@ccmvr.fr` et `admin@ccmvr.fr` via Supabase Auth.
-- **Exigences analytiques** :
-  - Suivi de participation par commune, par thématique et par élu.
-  - Classement automatique **Top 3** par commune × thématique et vue comparée intercommunale.
-  - Estimations indicatives d'enveloppes PPI (bornes basse / haute issues des tranches de coût).
-  - Graphiques interactifs, nuages consultables et comparateur multi-communes.
-  - Modération complète (édition / suppression) et impression en **Fiche Action (page 41)**.
-  - Exports CSV compatibles Excel FR (`;`, UTF-8 BOM) incluant la trame de la **grille d'analyse des commissions (page 35)**.
+## 4. Contenu d'une fiche proposition (page 37)
+Formulaire guidé en 3 écrans rapides :
+1. **La proposition** : Q1 Intitulé (obligatoire, 80 car.), Q2 Contenu concret (obligatoire), Q3 Besoin & publics (obligatoire), Q4 Communes concernées (obligatoire : Notre commune / Plusieurs communes par pastilles / Toutes).
+2. **Les moyens** : Q5 Coût investissement (obligatoire), Q6 Coût fonctionnement annuel (obligatoire), Q7 Financements possibles (facultatif + suggestions).
+3. **La mise en œuvre** : Q8 Acteurs à associer (facultatif, multi-choix + *Précisez*), Q9 Échéance (obligatoire : Début / Milieu / Fin de mandat), Q10 Indicateurs de réussite (facultatif).
+*(La Q11 « Rang 1 à 3 » est remplacée directement par l'ordre de sélection dans le panier communal à l'Étape 2).*
