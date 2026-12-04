@@ -35,7 +35,7 @@ Eau Assainissement, Environnement-Énergie, Enfance jeunesse et solidarité, Spo
 
 ### Étape 2 — Consolidation en assemblée communale
 - **Catalogue unique neutre et anonyme** : toutes les idées actives du territoire (après fusion éventuelle des doublons par l'Admin) sont affichées **sans mention de l'auteur ni de la commune d'origine**.
-- **Consultation libre, modification protégée** : tout le monde peut consulter le catalogue ; un **code communal simple** (1 code par commune, géré en Admin) déverrouille la constitution et la sauvegarde du **panier officiel de 3 idées** (rangs 1, 2, 3) de la commune.
+- **Consultation et validation simplifiée (sans code)** : tout le monde peut consulter le catalogue ; en assemblée communale, les élus composent directement leur **panier officiel de 3 idées** (rangs 1, 2, 3), renseignent le rapporteur/élus présents et valident via une confirmation simple au nom de l'assemblée communale.
 
 ### Étape 3 — Arbitrage en commission EPCI
 - **Agrégation automatique** : chaque idée affiche le nombre et la liste des communes qui l'ont retenue dans leur panier (*ex. 8 communes sur 14*).
@@ -47,7 +47,7 @@ Eau Assainissement, Environnement-Énergie, Enfance jeunesse et solidarité, Spo
 
 ## 4. Contenu d'une fiche proposition (page 37)
 Formulaire guidé en 3 écrans rapides :
-1. **La proposition** : Q1 Intitulé (obligatoire, 80 car.), Q2 Contenu concret (obligatoire), Q3 Besoin & publics (obligatoire), Q4 Communes concernées (obligatoire : Notre commune / Plusieurs communes par pastilles / Toutes).
+1. **La proposition** : Q1 Intitulé (obligatoire, 80 car.), Q2 Contenu concret (obligatoire), Q3 Besoin & publics (obligatoire — double liste déroulante *Public cible* + *Type de besoin* avec option « Autre (préciser) » en écriture libre et précision facultative), Q4 Communes concernées (obligatoire : Notre commune / Plusieurs communes par pastilles / Toutes).
 2. **Les moyens** : Q5 Coût investissement (obligatoire), Q6 Coût fonctionnement annuel (obligatoire), Q7 Financements possibles (facultatif + suggestions).
 3. **La mise en œuvre** : Q8 Acteurs à associer (facultatif, multi-choix + *Précisez*), Q9 Échéance (obligatoire : Début / Milieu / Fin de mandat), Q10 Indicateurs de réussite (facultatif).
 *(La Q11 « Rang 1 à 3 » est remplacée directement par l'ordre de sélection dans le panier communal à l'Étape 2).*

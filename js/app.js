@@ -6,7 +6,6 @@ window.CCMVR_APP = (function () {
     const { escapeHtml } = CFG;
 
     const STORAGE_KEY = 'ccmvr_mandat2027_session_v2';
-    const CODE_SESSION_PREFIX = 'ccmvr_code_';
 
     const state = {
         commune: '',
@@ -19,8 +18,6 @@ window.CCMVR_APP = (function () {
         p1CuriousOpen: false,
         catalogItems: [],
         basketDraftIds: [],
-        unlockedCode: '',
-        validePar: '',
         commissionData: { live_open: false, items: [] },
         commissionPollTimer: null,
         detailProp: null,
@@ -334,9 +331,6 @@ window.CCMVR_APP = (function () {
         state.commune = elu.commune || state.commune;
         saveSessionLocal();
         await refreshUserOverview();
-
-        // Restaurer éventuel code communal de session
-        state.unlockedCode = sessionStorage.getItem(CODE_SESSION_PREFIX + state.commune) || '';
 
         if (state.deepLinkCommissionTheme) {
             const target = state.deepLinkCommissionTheme;
@@ -710,19 +704,9 @@ window.CCMVR_APP = (function () {
     }
 
     function renderPhase2View() {
-        const isUnlocked = Boolean(state.unlockedCode);
-        const lockStatus = document.getElementById('p2-lock-status');
-        const unlockBtn = document.getElementById('p2-unlock-btn');
-        const saveBtn = document.getElementById('p2-save-basket-btn');
-
-        if (isUnlocked) {
-            lockStatus.innerHTML = `<span class="text-emerald-700 font-bold">🔓 Mode Assemblée déverrouillé</span> pour ${escapeHtml(state.commune)}`;
-            unlockBtn.classList.add('hidden');
-            saveBtn.classList.remove('hidden');
-        } else {
-            lockStatus.innerHTML = `<span class="text-slate-600">🔒 Lecture libre — saisissez le <strong>code communal</strong> pour modifier le panier de ${escapeHtml(state.commune)}</span>`;
-            unlockBtn.classList.remove('hidden');
-            saveBtn.classList.add('hidden');
+        const valInput = document.getElementById('p2-valide-par');
+        if (valInput && !valInput.value && state.elu) {
+            valInput.value = `${state.elu.prenom} ${state.elu.nom}`;
         }
 
         // Panier (3 emplacements)
@@ -735,7 +719,7 @@ window.CCMVR_APP = (function () {
                 const p = state.catalogItems.find(x => x.id === id);
                 if (!p) return '';
                 return `
-                    <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200">
+                    <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-white border border-amber-200 shadow-sm">
                         <div class="flex items-center gap-2.5 min-w-0">
                             <span class="w-7 h-7 rounded-full bg-ccmvr_orange text-white text-xs font-extrabold flex items-center justify-center shrink-0">#${idx + 1}</span>
                             <div class="min-w-0">
@@ -743,12 +727,11 @@ window.CCMVR_APP = (function () {
                                 <div class="text-[11px] text-slate-500">${escapeHtml(p.cout_investissement)} · ${escapeHtml(p.echeance)}</div>
                             </div>
                         </div>
-                        ${isUnlocked ? `
                         <div class="flex items-center gap-1 shrink-0">
-                            ${idx > 0 ? `<button type="button" data-basket-up="${idx}" class="px-2 py-1 rounded bg-white border border-slate-200 text-xs font-bold">↑</button>` : ''}
-                            ${idx < state.basketDraftIds.length - 1 ? `<button type="button" data-basket-down="${idx}" class="px-2 py-1 rounded bg-white border border-slate-200 text-xs font-bold">↓</button>` : ''}
+                            ${idx > 0 ? `<button type="button" data-basket-up="${idx}" class="px-2 py-1 rounded bg-slate-50 border border-slate-200 text-xs font-bold">↑</button>` : ''}
+                            ${idx < state.basketDraftIds.length - 1 ? `<button type="button" data-basket-down="${idx}" class="px-2 py-1 rounded bg-slate-50 border border-slate-200 text-xs font-bold">↓</button>` : ''}
                             <button type="button" data-basket-remove="${escapeHtml(id)}" class="px-2 py-1 rounded bg-rose-100 text-rose-700 text-xs font-bold">✕</button>
-                        </div>` : ''}
+                        </div>
                     </div>
                 `;
             }).join('');
@@ -796,12 +779,10 @@ window.CCMVR_APP = (function () {
                         ${rang ? `<span class="mr-1 px-1.5 py-0.5 rounded-full bg-white text-amber-800 text-[10px] font-extrabold">#${rang}</span>` : ''}
                         ${escapeHtml(p.intitule)}
                     </span>
-                    ${isUnlocked ? `
-                        <button type="button" data-p2-toggle="${escapeHtml(p.id)}"
-                            class="px-2.5 py-1 rounded-full text-xs font-extrabold ${inBasket ? 'bg-white text-amber-800' : 'bg-indigo-900 text-white hover:bg-indigo-800'}">
-                            ${inBasket ? '✓ Retirer' : '+ Panier'}
-                        </button>
-                    ` : ''}
+                    <button type="button" data-p2-toggle="${escapeHtml(p.id)}"
+                        class="px-2.5 py-1 rounded-full text-xs font-extrabold ${inBasket ? 'bg-white text-amber-800' : 'bg-indigo-900 text-white hover:bg-indigo-800'}">
+                        ${inBasket ? '✓ Retirer' : '+ Panier'}
+                    </button>
                 </div>
             `;
         }).join('');
@@ -823,12 +804,10 @@ window.CCMVR_APP = (function () {
                     </div>
                     <div class="flex items-center gap-2 shrink-0">
                         <button type="button" data-p2-detail="${escapeHtml(p.id)}" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">Lire</button>
-                        ${isUnlocked ? `
-                            <button type="button" data-p2-toggle="${escapeHtml(p.id)}"
-                                class="px-3.5 py-1.5 rounded-xl text-xs font-bold ${inBasket ? 'bg-amber-100 text-amber-900' : 'bg-indigo-900 text-white hover:bg-indigo-800'}">
-                                ${inBasket ? 'Retirer du panier' : '+ Sélectionner'}
-                            </button>
-                        ` : ''}
+                        <button type="button" data-p2-toggle="${escapeHtml(p.id)}"
+                            class="px-3.5 py-1.5 rounded-xl text-xs font-bold ${inBasket ? 'bg-amber-100 text-amber-900' : 'bg-indigo-900 text-white hover:bg-indigo-800'}">
+                            ${inBasket ? 'Retirer du panier' : '+ Sélectionner'}
+                        </button>
                     </div>
                 </div>
             `;
@@ -850,10 +829,6 @@ window.CCMVR_APP = (function () {
     }
 
     function toggleBasketProp(propId) {
-        if (!state.unlockedCode) {
-            openCommuneCodeModal();
-            return;
-        }
         if (state.basketDraftIds.includes(propId)) {
             state.basketDraftIds = state.basketDraftIds.filter(id => id !== propId);
         } else {
@@ -866,41 +841,13 @@ window.CCMVR_APP = (function () {
         renderPhase2View();
     }
 
-    function openCommuneCodeModal() {
-        document.getElementById('commune-code-commune').textContent = state.commune;
-        document.getElementById('commune-code-input').value = '';
-        document.getElementById('commune-code-rapporteur').value = state.validePar || `${state.elu.prenom} ${state.elu.nom}`;
-        document.getElementById('commune-code-modal').classList.add('active');
-        document.getElementById('commune-code-input').focus();
-    }
-
-    async function submitCommuneCode(e) {
-        e.preventDefault();
-        const code = document.getElementById('commune-code-input').value.trim();
-        const rapp = document.getElementById('commune-code-rapporteur').value.trim();
-        if (!code) return;
-        try {
-            const ok = await API.verifyCommuneCode(state.commune, code);
-            if (!ok) {
-                showToast('Code communal incorrect. Demandez le code à la CCMVR ou à votre Maire/DGS.', 'error');
-                return;
-            }
-            state.unlockedCode = code.toUpperCase();
-            state.validePar = rapp;
-            sessionStorage.setItem(CODE_SESSION_PREFIX + state.commune, state.unlockedCode);
-            document.getElementById('commune-code-modal').classList.remove('active');
-            showToast(`Mode Assemblée déverrouillé pour ${state.commune} !`, 'success');
-            renderPhase2View();
-        } catch (err) {
-            showToast(err.message, 'error');
-        }
-    }
-
     async function saveCommuneBasket() {
-        if (!state.unlockedCode) {
-            openCommuneCodeModal();
+        const confirmCb = document.getElementById('p2-confirm-assemblee');
+        if (confirmCb && !confirmCb.checked) {
+            showToast('Cochez la confirmation au nom de l’assemblée communale avant d’enregistrer.', 'warning');
             return;
         }
+        const validePar = (document.getElementById('p2-valide-par').value || '').trim() || `${state.elu.prenom} ${state.elu.nom}`;
         const btn = document.getElementById('p2-save-basket-btn');
         const prev = btn.innerHTML;
         btn.disabled = true;
@@ -909,9 +856,9 @@ window.CCMVR_APP = (function () {
             await API.saveCommuneBasket(
                 state.commune,
                 state.currentTheme,
-                state.unlockedCode,
+                '',
                 state.basketDraftIds,
-                state.validePar || `${state.elu.prenom} ${state.elu.nom}`
+                validePar
             );
             if (typeof window.confetti === 'function') {
                 window.confetti({ particleCount: 65, spread: 60, origin: { y: 0.7 } });
@@ -1072,7 +1019,7 @@ window.CCMVR_APP = (function () {
                 openPropDetailModal(p, 'p1_curious');
                 renderPhase1CuriousCloud();
             });
-        } else if (context === 'p2_catalog' && state.unlockedCode) {
+        } else if (context === 'p2_catalog') {
             const inBasket = state.basketDraftIds.includes(p.id);
             bar.classList.remove('hidden');
             bar.innerHTML = `
@@ -1103,8 +1050,12 @@ window.CCMVR_APP = (function () {
         state.propStep = 1;
         const theme = CFG.getThemeById(state.currentTheme);
         document.getElementById('prop-modal-theme-label').textContent = `${theme.icon} ${theme.label}`;
-        ['prop-intitule', 'prop-description', 'prop-besoin', 'prop-financements', 'prop-acteurs-autres', 'prop-indicateurs']
+        ['prop-intitule', 'prop-description', 'prop-public-autre', 'prop-besoin-autre', 'prop-besoin-precision', 'prop-financements', 'prop-acteurs-autres', 'prop-indicateurs']
             .forEach(id => { document.getElementById(id).value = ''; });
+        document.getElementById('prop-public-select').value = '';
+        document.getElementById('prop-besoin-select').value = '';
+        document.getElementById('prop-public-autre').classList.add('hidden');
+        document.getElementById('prop-besoin-autre').classList.add('hidden');
         document.getElementById('prop-intitule-count').textContent = '0/80';
         renderPropFormControls();
         showPropStep(1);
@@ -1211,11 +1162,22 @@ window.CCMVR_APP = (function () {
         if (n === 1) {
             state.propDraft.intitule = document.getElementById('prop-intitule').value.trim();
             state.propDraft.description = document.getElementById('prop-description').value.trim();
-            state.propDraft.besoin_publics = document.getElementById('prop-besoin').value.trim();
-            if (!state.propDraft.intitule || !state.propDraft.description || !state.propDraft.besoin_publics) {
-                showToast('Veuillez renseigner l’intitulé, le contenu concret et le besoin.', 'warning');
+
+            const pubSel = document.getElementById('prop-public-select').value;
+            const pubAutre = document.getElementById('prop-public-autre').value.trim();
+            const besSel = document.getElementById('prop-besoin-select').value;
+            const besAutre = document.getElementById('prop-besoin-autre').value.trim();
+            const precision = document.getElementById('prop-besoin-precision').value.trim();
+
+            const pubText = pubSel === 'Autre (préciser)' ? pubAutre : pubSel;
+            const besText = besSel === 'Autre (préciser)' ? besAutre : besSel;
+
+            if (!state.propDraft.intitule || !state.propDraft.description || !pubText || !besText) {
+                showToast('Veuillez renseigner l’intitulé, le contenu, le public cible et le type de besoin.', 'warning');
                 return false;
             }
+            state.propDraft.besoin_publics = `Public : ${pubText} | Besoin : ${besText}${precision ? ` — ${precision}` : ''}`;
+
             if (state.propDraft.portee_communes === 'plusieurs_communes' && state.propDraft.communes_concernees.length === 0) {
                 showToast('Veuillez sélectionner au moins une commune concernée.', 'warning');
                 return false;
@@ -1305,6 +1267,24 @@ window.CCMVR_APP = (function () {
             p2Inv.addEventListener('change', renderPhase2View);
         }
 
+        // Peupler listes déroulantes Q3 (Public & Besoin)
+        const pubSel = document.getElementById('prop-public-select');
+        const besSel = document.getElementById('prop-besoin-select');
+        if (pubSel) {
+            pubSel.innerHTML = '<option value="">Choisir un public...</option>' +
+                CFG.PUBLICS_CIBLES.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+            pubSel.addEventListener('change', () => {
+                document.getElementById('prop-public-autre').classList.toggle('hidden', pubSel.value !== 'Autre (préciser)');
+            });
+        }
+        if (besSel) {
+            besSel.innerHTML = '<option value="">Choisir un besoin...</option>' +
+                CFG.BESOINS_TYPES.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+            besSel.addEventListener('change', () => {
+                document.getElementById('prop-besoin-autre').classList.toggle('hidden', besSel.value !== 'Autre (préciser)');
+            });
+        }
+
         const saved = loadSessionLocal();
         if (saved && saved.commune && saved.elu && saved.elu.id) {
             const card = document.getElementById('resume-session-card');
@@ -1368,9 +1348,6 @@ window.CCMVR_APP = (function () {
 
         // Phase 2 events
         document.getElementById('p2-search-input').addEventListener('input', renderPhase2View);
-        document.getElementById('p2-unlock-btn').addEventListener('click', openCommuneCodeModal);
-        document.getElementById('btn-close-code-modal').addEventListener('click', () => document.getElementById('commune-code-modal').classList.remove('active'));
-        document.getElementById('commune-code-form').addEventListener('submit', submitCommuneCode);
         document.getElementById('p2-save-basket-btn').addEventListener('click', saveCommuneBasket);
 
         // Phase 3 events

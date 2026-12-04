@@ -679,7 +679,6 @@ DECLARE
     v_theme text := trim(coalesce(p_thematique, ''));
     v_ids uuid[] := COALESCE(p_proposition_ids, '{}');
     v_phase integer;
-    v_valid_code boolean;
     v_pid uuid;
     v_idx integer := 0;
     v_seen uuid[] := '{}';
@@ -689,9 +688,8 @@ BEGIN
         RAISE EXCEPTION 'La consolidation communale (Étape 2) n''est pas ouverte pour cette thématique.';
     END IF;
 
-    v_valid_code := public.mandat2027_verify_commune_code(v_commune, p_code);
-    IF NOT v_valid_code THEN
-        RAISE EXCEPTION 'Code communal invalide pour %.', v_commune;
+    IF v_commune = '' THEN
+        RAISE EXCEPTION 'Commune manquante.';
     END IF;
 
     IF cardinality(v_ids) > 3 THEN

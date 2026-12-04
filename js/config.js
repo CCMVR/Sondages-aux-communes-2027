@@ -109,6 +109,28 @@ window.CCMVR_CONFIG = (function () {
     const ENJEUX_CCMVR = ['Éthique', 'Ambition', 'Conviction', 'Exigence'];
     const DECISIONS_COMMISSION = ['Retenue', 'À reformuler', 'À redimensionner', 'Renvoyée aux communes', 'Écartée'];
 
+    const PUBLICS_CIBLES = [
+        'Tous les habitants',
+        'Familles / Enfance / Jeunesse',
+        'Seniors / Publics fragiles',
+        'Communes / Services publics',
+        'Entreprises / Commerces / Agriculture',
+        'Associations / Sport & Culture',
+        'Visiteurs / Touristes',
+        'Autre (préciser)'
+    ];
+
+    const BESOINS_TYPES = [
+        'Créer un nouvel équipement ou service',
+        'Rénover / moderniser / sécuriser l’existant',
+        'Mutualiser des moyens entre communes',
+        'Transition écologique / énergie / eau',
+        'Attractivité économique / emploi / tourisme',
+        'Mobilité / déplacements / accessibilité',
+        'Lien social / solidarité / culture / sport',
+        'Autre (préciser)'
+    ];
+
     function getThemeById(id) {
         return THEMATIQUES.find(t => t.id === id) || { id, label: id, shortLabel: id, icon: '📌', color: '#42396b' };
     }
@@ -147,6 +169,8 @@ window.CCMVR_CONFIG = (function () {
         ECHEANCES,
         ENJEUX_CCMVR,
         DECISIONS_COMMISSION,
+        PUBLICS_CIBLES,
+        BESOINS_TYPES,
         MAX_PROPOSITIONS_PAR_ELU: 3,
         MAX_PANIER_COMMUNE: 3,
         getThemeById,

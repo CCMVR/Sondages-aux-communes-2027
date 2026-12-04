@@ -9,7 +9,6 @@ window.CCMVR_ADMIN = (function () {
         email: '',
         raw: {
             config: { mode_pilotage: 'manuel', phase_globale: 1, phase_overrides: {}, commission_live_open: false },
-            commune_codes: [],
             elus: [],
             propositions: [],
             soutiens_p1: [],
@@ -273,35 +272,6 @@ window.CCMVR_ADMIN = (function () {
                     adm.raw.config = await API.saveConfigAdmin({ phase_overrides: nextOv });
                     renderPilotage();
                     window.CCMVR_APP.showToast('Dérogation thématique enregistrée.', 'success');
-                } catch (err) {
-                    window.CCMVR_APP.showToast(err.message, 'error');
-                }
-            });
-        });
-
-        // Tableau des 14 codes communaux
-        document.getElementById('adm-codes-body').innerHTML = (adm.raw.commune_codes || []).map(row => `
-            <tr class="border-b border-slate-100">
-                <td class="py-2 px-2 text-xs font-bold text-indigo-950">${escapeHtml(row.commune)}</td>
-                <td class="py-2 px-2">
-                    <input type="text" data-code-input="${escapeHtml(row.commune)}" value="${escapeHtml(row.code_acces)}"
-                        class="px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-mono font-bold uppercase w-40">
-                </td>
-                <td class="py-2 px-2 text-right space-x-1">
-                    <button type="button" data-save-code="${escapeHtml(row.commune)}" class="px-2.5 py-1 rounded-lg bg-indigo-900 text-white text-xs font-bold">Enregistrer</button>
-                </td>
-            </tr>
-        `).join('');
-
-        document.querySelectorAll('[data-save-code]').forEach(btn => {
-            btn.addEventListener('click', async () => {
-                const commune = btn.getAttribute('data-save-code');
-                const input = document.querySelector(`[data-code-input="${CSS.escape(commune)}"]`);
-                if (!input || !input.value.trim()) return;
-                try {
-                    await API.updateCommuneCodeAdmin(commune, input.value);
-                    window.CCMVR_APP.showToast(`Code mis à jour pour ${commune}.`, 'success');
-                    await loadData();
                 } catch (err) {
                     window.CCMVR_APP.showToast(err.message, 'error');
                 }
@@ -1028,10 +998,6 @@ window.CCMVR_ADMIN = (function () {
         downloadCsv(`Matrice_14x12_CCMVR_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
     }
 
-    function exportCodesCsv() {
-        downloadCsv('Codes_Communaux_CCMVR_2027.csv', ['Commune', 'Code_Acces_Etape2'], adm.raw.commune_codes.map(c => [c.commune, c.code_acces]));
-    }
-
     function init() {
         document.getElementById('btn-open-admin').addEventListener('click', () => {
             document.getElementById('admin-login-modal').classList.add('active');
@@ -1131,7 +1097,6 @@ window.CCMVR_ADMIN = (function () {
         document.getElementById('btn-exp-grille').addEventListener('click', exportGrilleCommissionCsv);
         document.getElementById('btn-exp-paniers').addEventListener('click', exportPaniersCsv);
         document.getElementById('btn-exp-matrix').addEventListener('click', exportMatrixCsv);
-        document.getElementById('btn-exp-codes').addEventListener('click', exportCodesCsv);
     }
 
     return { init };

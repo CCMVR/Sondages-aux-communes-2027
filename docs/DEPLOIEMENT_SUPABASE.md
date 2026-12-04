@@ -15,22 +15,8 @@ Le script [`../supabase_mandat2027.sql`](../supabase_mandat2027.sql) peut être 
 
 ---
 
-## 2. Codes communaux par défaut (Étape 2)
-Lors de la première exécution du script, chaque commune reçoit un code simple modifiable à tout moment depuis l'onglet **Pilotage & Codes** de l'Admin :
-- Bas-en-Basset : `BAS-2027`
-- Beauzac : `BEAUZAC-2027`
-- Boisset : `BOISSET-2027`
-- La Chapelle-d'Aurec : `CHAPELLE-2027`
-- Les Villettes : `VILLETTES-2027`
-- Malvalette : `MALVALETTE-2027`
-- Monistrol-sur-Loire : `MONISTROL-2027`
-- Saint-André-de-Chalencon : `STANDRE-2027`
-- Saint-Pal-de-Chalencon : `STPALCH-2027`
-- Saint-Pal-de-Mons : `STPALMONS-2027`
-- Sainte-Sigolène : `SIGOLENE-2027`
-- Solignac-sous-Roche : `SOLIGNAC-2027`
-- Tiranges : `TIRANGES-2027`
-- Valprivas : `VALPRIVAS-2027`
+## 2. Validation des paniers communaux (Étape 2)
+Pour faciliter la prise en main lors des réunions en mairie, la constitution et l'enregistrement du panier consolidé de 3 idées ne nécessitent aucun code d'accès : il suffit d'indiquer le nom du rapporteur (ou des élus présents) et de cocher la confirmation au nom de l'assemblée communale.
 
 ---
 

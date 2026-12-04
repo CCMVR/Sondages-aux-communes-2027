@@ -19,7 +19,7 @@ Pour éviter 504 formulations isolées et supprimer le retraitement manuel des d
 ### Étape 2 — Consolidation en assemblée communale (panier de 3 idées)
 - Les élus de chaque commune consultent le **catalogue unique du territoire** (100 % neutre et anonyme : sans nom d'auteur ni commune d'origine) après éventuel dédoublonnage par les services.
 - Ils sélectionnent leur **panier consolidé de 3 idées par thématique** (priorité 1, 2, 3), en pouvant reprendre une bonne idée proposée ailleurs au lieu de la réécrire.
-- La validation/modification du panier est sécurisée par un **code communal simple** propre à chaque commune (gérable dans l'Admin).
+- La validation du panier s'effectue directement sans code d'accès complexe : saisie du nom du rapporteur / élus présents et simple case de confirmation au nom de l'assemblée communale.
 
 ### Étape 3 — Arbitrage en commission EPCI (CCMVR)
 - L'outil fusionne et compte automatiquement les soutiens des 14 communes (*« Retenue par 8 communes sur 14 »*).
@@ -31,13 +31,13 @@ Pour éviter 504 formulations isolées et supprimer le retraitement manuel des d
 
 ## Administration (`admin2@ccmvr.fr` & `admin@ccmvr.fr`)
 Accessible via le cadenas discret en bas à droite :
-- **Pilotage & Codes** : passage en 1 clic entre Étapes 1/2/3, **programmation automatique par dates**, dérogations thématique par thématique, gestion des 14 codes communaux.
+- **Pilotage des étapes** : passage en 1 clic entre Étapes 1/2/3, **programmation automatique par dates**, dérogations thématique par thématique.
 - **Vue d'ensemble** : indicateurs clés, carte choroplèthe des 14 communes, matrice 14×12.
 - **Catalogue & Fusion doublons** : visibilité auteurs/communes, **fusion non-destructive des idées similaires** (transfert automatique des soutiens et paniers), édition/suppression, impression Fiche Action.
 - **Classement & Paniers** : vue des idées classées par nombre de communes ou vue détaillée des 14 paniers communaux.
 - **Séance Commission** : pilotage live, QR code dédié projetable, plein écran, grille d'analyse slide 35.
 - **Analyses & Graphiques** : 6 graphiques Chart.js (volumes, soutiens, projection PPI, coûts, radar comparatif, portée/acteurs).
-- **Exports Commissions** : CSV Excel FR (`;`, UTF-8 BOM) complets, grille d'analyse Top 3, paniers communaux, matrice 14×12 et fiche des codes communaux.
+- **Exports Commissions** : CSV Excel FR (`;`, UTF-8 BOM) complets, grille d'analyse Top 3, paniers communaux et matrice 14×12.
 
 ---
 

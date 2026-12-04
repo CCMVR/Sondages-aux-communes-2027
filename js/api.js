@@ -98,18 +98,11 @@ window.CCMVR_API = (function () {
         });
     }
 
-    async function verifyCommuneCode(commune, code) {
-        return await callRpc('mandat2027_verify_commune_code', {
-            p_commune: commune,
-            p_code: code
-        });
-    }
-
     async function saveCommuneBasket(commune, thematique, code, propositionIds, validePar) {
         return await callRpc('mandat2027_save_commune_basket', {
             p_commune: commune,
             p_thematique: thematique,
-            p_code: code,
+            p_code: code || '',
             p_proposition_ids: propositionIds,
             p_valide_par: validePar || ''
         });
@@ -152,9 +145,8 @@ window.CCMVR_API = (function () {
 
     async function fetchAllAdminData() {
         const sb = getClient();
-        const [cfgRes, codesRes, elusRes, propsRes, soutiensRes, paniersRes, votesCommRes, arbRes] = await Promise.all([
+        const [cfgRes, elusRes, propsRes, soutiensRes, paniersRes, votesCommRes, arbRes] = await Promise.all([
             sb.from('mandat2027_config').select('*').eq('id', 'global').maybeSingle(),
-            sb.from('mandat2027_commune_codes').select('*').order('commune', { ascending: true }),
             sb.from('mandat2027_elus').select('*').order('commune', { ascending: true }).order('nom', { ascending: true }),
             sb.from('mandat2027_propositions').select('*').order('created_at', { ascending: false }),
             sb.from('mandat2027_soutiens_p1').select('*'),
@@ -163,14 +155,13 @@ window.CCMVR_API = (function () {
             sb.from('mandat2027_arbitrages_commission').select('*')
         ]);
 
-        const errs = [cfgRes, codesRes, elusRes, propsRes, soutiensRes, paniersRes, votesCommRes, arbRes]
+        const errs = [cfgRes, elusRes, propsRes, soutiensRes, paniersRes, votesCommRes, arbRes]
             .map(r => r.error)
             .filter(Boolean);
         if (errs.length > 0) throw normalizeError(errs[0]);
 
         return {
             config: cfgRes.data || { id: 'global', mode_pilotage: 'manuel', phase_globale: 1, phase_overrides: {}, commission_live_open: false },
-            commune_codes: codesRes.data || [],
             elus: elusRes.data || [],
             propositions: propsRes.data || [],
             soutiens_p1: soutiensRes.data || [],
@@ -186,18 +177,6 @@ window.CCMVR_API = (function () {
             .from('mandat2027_config')
             .update({ ...fields, updated_at: new Date().toISOString() })
             .eq('id', 'global')
-            .select()
-            .single();
-        if (error) throw normalizeError(error);
-        return data;
-    }
-
-    async function updateCommuneCodeAdmin(commune, codeAcces) {
-        const sb = getClient();
-        const { data, error } = await sb
-            .from('mandat2027_commune_codes')
-            .update({ code_acces: codeAcces.trim().toUpperCase(), updated_at: new Date().toISOString() })
-            .eq('commune', commune)
             .select()
             .single();
         if (error) throw normalizeError(error);
@@ -261,7 +240,6 @@ window.CCMVR_API = (function () {
         getTerritoryCatalog,
         toggleSoutienP1,
         addProposition,
-        verifyCommuneCode,
         saveCommuneBasket,
         getCommissionSession,
         castCommissionVote,
@@ -270,7 +248,6 @@ window.CCMVR_API = (function () {
         signOutAdmin,
         fetchAllAdminData,
         saveConfigAdmin,
-        updateCommuneCodeAdmin,
         mergePropositionsAdmin,
         restorePropositionAdmin,
         updatePropositionAdmin,
