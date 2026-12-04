@@ -117,8 +117,7 @@ window.CCMVR_APP = (function () {
                 if (st.phase === 2) return st.commune_basket_count > 0;
                 return st.commission_top3_count > 0;
             }).length;
-            progPill.classList.remove('hidden');
-            progPill.classList.add('flex');
+            progPill.classList.add('hidden', 'md:flex');
             document.getElementById('header-progress-count').textContent = `${activeThemes}/12`;
         } else if (state.commune) {
             badge.classList.remove('hidden');
@@ -126,10 +125,12 @@ window.CCMVR_APP = (function () {
             document.getElementById('header-commune-name').textContent = state.commune;
             document.getElementById('header-elu-name').textContent = 'Élu non identifié';
             progPill.classList.add('hidden');
+            progPill.classList.remove('md:flex', 'flex');
         } else {
             badge.classList.add('hidden');
             badge.classList.remove('flex');
             progPill.classList.add('hidden');
+            progPill.classList.remove('md:flex', 'flex');
         }
     }
 
@@ -198,9 +199,9 @@ window.CCMVR_APP = (function () {
                     <div class="min-w-0">
                         <div class="text-xs font-extrabold text-slate-900 truncate flex items-center gap-1.5">
                             ${escapeHtml(s.label)}
-                            ${current ? '<span class="text-[9px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 uppercase">En cours</span>' : ''}
+                            ${current ? '<span class="text-xs px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 uppercase">En cours</span>' : ''}
                         </div>
-                        <div class="text-[11px] text-slate-500 truncate">${escapeHtml(s.sub)}</div>
+                        <div class="text-xs text-slate-500 truncate">${escapeHtml(s.sub)}</div>
                     </div>
                 </div>
             `;
@@ -319,7 +320,7 @@ window.CCMVR_APP = (function () {
         document.getElementById('elu-commune-badge').textContent = state.commune;
         const listWrap = document.getElementById('existing-elus-section');
         const listEl = document.getElementById('existing-elus-list');
-        listEl.innerHTML = '<div class="text-sm text-slate-400 italic py-2">Chargement...</div>';
+        listEl.innerHTML = '<div class="text-sm text-slate-600 italic py-2">Chargement...</div>';
         listWrap.classList.remove('hidden');
 
         try {
@@ -336,7 +337,7 @@ window.CCMVR_APP = (function () {
                             </span>
                             <div class="truncate">
                                 <div class="font-semibold text-slate-800 truncate">${escapeHtml(e.prenom)} ${escapeHtml(e.nom)}</div>
-                                <div class="text-[11px] text-slate-400">Retrouver ma sauvegarde</div>
+                                <div class="text-xs text-slate-600">Retrouver ma sauvegarde</div>
                             </div>
                         </div>
                         <span class="text-xs font-semibold text-indigo-800 opacity-70 group-hover:opacity-100">Reprendre →</span>
@@ -472,15 +473,15 @@ window.CCMVR_APP = (function () {
             let subStatus = '';
             let phaseTag = '';
             if (st.phase === 1) {
-                phaseTag = '<span class="px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-900 text-[9px] font-extrabold">Ét. 1</span>';
+                phaseTag = '<span class="px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-900 text-xs font-extrabold">Ét. 1</span>';
                 subStatus = `Mes idées : ${st.my_propositions_count}/3`;
             } else if (st.phase === 2) {
-                phaseTag = '<span class="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[9px] font-extrabold">Ét. 2</span>';
+                phaseTag = '<span class="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold">Ét. 2</span>';
                 subStatus = `Panier : ${st.commune_basket_count}/3 · ${st.territory_propositions_count} idées`;
             } else {
                 phaseTag = isLive
-                    ? '<span class="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-extrabold animate-pulse">🔴 DIRECT</span>'
-                    : '<span class="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[9px] font-extrabold">Ét. 3</span>';
+                    ? '<span class="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-xs font-extrabold animate-pulse">🔴 DIRECT</span>'
+                    : '<span class="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-xs font-extrabold">Ét. 3</span>';
                 subStatus = st.commission_top3_count > 0 ? `Top 3 validé` : `Commission (${st.territory_propositions_count})`;
             }
 
@@ -490,8 +491,8 @@ window.CCMVR_APP = (function () {
                     class="constellation-node ${contributed ? 'contributed' : ''}">
                     <div class="absolute -top-2 -right-2 shadow-sm">${phaseTag}</div>
                     <div class="text-2xl leading-none mb-1">${t.icon}</div>
-                    <div class="text-[11px] font-bold text-slate-800 leading-tight line-clamp-2">${escapeHtml(t.shortLabel)}</div>
-                    <div class="mt-1 text-[9.5px] font-semibold ${contributed ? 'text-amber-700' : 'text-slate-400'}">${escapeHtml(subStatus)}</div>
+                    <div class="text-xs font-bold text-slate-800 leading-tight line-clamp-2">${escapeHtml(t.shortLabel)}</div>
+                    <div class="mt-1 text-xs font-semibold ${contributed ? 'text-amber-700' : 'text-slate-600'}">${escapeHtml(subStatus)}</div>
                 </button>
             `;
         }).join('');
@@ -499,10 +500,10 @@ window.CCMVR_APP = (function () {
         stage.innerHTML = `
             <svg class="constellation-lines" viewBox="0 0 680 680">${spokesHtml}</svg>
             <button type="button" id="constellation-center-btn" class="constellation-center">
-                <div class="text-[10px] uppercase tracking-widest text-amber-300 font-bold">Plan-guide</div>
+                <div class="text-xs uppercase tracking-widest text-amber-300 font-bold">Plan-guide</div>
                 <div class="text-lg font-extrabold leading-tight my-0.5">2026–2032</div>
-                <div class="text-[11px] text-indigo-100">${activeCount}/12 thèmes actifs</div>
-                <div class="mt-1.5 text-[10px] px-2.5 py-0.5 rounded-full bg-white/15 font-semibold">
+                <div class="text-xs text-indigo-100">${activeCount}/12 thèmes actifs</div>
+                <div class="mt-1.5 text-xs px-2.5 py-0.5 rounded-full bg-white/15 font-semibold">
                     ${totalMyProps} idées · ${totalBasket} panier
                 </div>
             </button>
@@ -550,7 +551,7 @@ window.CCMVR_APP = (function () {
                     <div class="w-11 h-11 rounded-xl bg-indigo-50 flex items-center justify-center text-2xl shrink-0">${t.icon}</div>
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center justify-between gap-2 mb-0.5">
-                            <span class="text-[10px] px-2 py-0.5 rounded-full font-extrabold border ${isLive ? 'bg-rose-600 text-white border-rose-600 animate-pulse' : pMeta.badgeClass}">
+                            <span class="text-xs px-2 py-0.5 rounded-full font-extrabold border ${isLive ? 'bg-rose-600 text-white border-rose-600 animate-pulse' : pMeta.badgeClass}">
                                 ${isLive ? '🔴 DIRECT' : pMeta.short}
                             </span>
                             ${contributed ? '<span class="text-xs font-extrabold text-emerald-600">✓</span>' : ''}
@@ -594,7 +595,7 @@ window.CCMVR_APP = (function () {
     async function openMySummaryModal() {
         const modal = document.getElementById('summary-modal');
         const body = document.getElementById('summary-modal-content');
-        body.innerHTML = '<div class="py-10 text-center text-slate-400">Chargement de votre synthèse...</div>';
+        body.innerHTML = '<div class="py-10 text-center text-slate-600">Chargement de votre synthèse...</div>';
         modal.classList.add('active');
 
         try {
@@ -625,7 +626,7 @@ window.CCMVR_APP = (function () {
                         const th = CFG.getThemeById(p.thematique);
                         return `<div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
                             <div class="min-w-0">
-                                <div class="text-[11px] font-bold text-indigo-800">${th.icon} ${escapeHtml(th.label)}</div>
+                                <div class="text-xs font-bold text-indigo-800">${th.icon} ${escapeHtml(th.label)}</div>
                                 <div class="font-semibold text-slate-800 truncate">${escapeHtml(p.intitule)}</div>
                             </div>
                             <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-900 text-white shrink-0">${p.communes_count} commune(s) · ${p.soutiens_count} 👍</span>
@@ -640,7 +641,7 @@ window.CCMVR_APP = (function () {
                         const th = CFG.getThemeById(b.thematique);
                         return `<div class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-white border border-slate-200">
                             <div class="min-w-0">
-                                <span class="text-[11px] font-semibold text-slate-500">${th.icon} ${escapeHtml(th.shortLabel)} · </span>
+                                <span class="text-xs font-semibold text-slate-500">${th.icon} ${escapeHtml(th.shortLabel)} · </span>
                                 <span class="font-medium text-slate-800">${escapeHtml(b.intitule)}</span>
                             </div>
                             <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-900 shrink-0">Priorité #${b.rang}</span>
@@ -716,7 +717,7 @@ window.CCMVR_APP = (function () {
                     <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-2 mb-1">
                             <span class="text-xs font-extrabold px-2 py-0.5 rounded-full bg-indigo-900 text-white">Ma proposition #${idx + 1}</span>
-                            <span class="text-xs text-slate-400">${escapeHtml(p.cout_investissement)} · ${escapeHtml(p.echeance)}</span>
+                            <span class="text-xs text-slate-600">${escapeHtml(p.cout_investissement)} · ${escapeHtml(p.echeance)}</span>
                         </div>
                         <div class="font-bold text-slate-900">${escapeHtml(p.intitule)}</div>
                         <div class="text-xs text-slate-500 line-clamp-2 mt-0.5">${escapeHtml(p.description)}</div>
@@ -752,7 +753,7 @@ window.CCMVR_APP = (function () {
 
     async function loadPhase1Catalog() {
         const cloudEl = document.getElementById('p1-cloud-stage');
-        cloudEl.innerHTML = '<div class="text-sm text-slate-400 py-6">Chargement du catalogue territorial neutre...</div>';
+        cloudEl.innerHTML = '<div class="text-sm text-slate-600 py-6">Chargement du catalogue territorial neutre...</div>';
         try {
             state.catalogItems = await API.getTerritoryCatalog(state.currentTheme, state.elu.id, state.commune) || [];
             renderPhase1CuriousCloud();
@@ -767,7 +768,7 @@ window.CCMVR_APP = (function () {
         const cloudEl = document.getElementById('p1-cloud-stage');
 
         if (items.length === 0) {
-            cloudEl.innerHTML = '<div class="text-sm text-slate-400 italic py-6">Aucune proposition déposée sur le territoire pour le moment.</div>';
+            cloudEl.innerHTML = '<div class="text-sm text-slate-600 italic py-6">Aucune proposition déposée sur le territoire pour le moment.</div>';
             return;
         }
         const maxS = Math.max(1, ...items.map(i => Number(i.soutiens_count || 0)));
@@ -778,7 +779,7 @@ window.CCMVR_APP = (function () {
                 <div class="cloud-bubble ${p.i_supported ? 'has-my-votes' : ''}" style="--bubble-idx:${idx}; font-size:${size}rem;">
                     <span class="font-bold px-1" data-cat-detail="${escapeHtml(p.id)}">
                         ${escapeHtml(p.intitule)}
-                        ${p.is_mine ? '<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded-full bg-amber-300 text-slate-900">Moi</span>' : ''}
+                        ${p.is_mine ? '<span class="ml-1 text-xs px-1.5 py-0.5 rounded-full bg-amber-300 text-slate-900">Moi</span>' : ''}
                     </span>
                     <button type="button" data-p1-support="${escapeHtml(p.id)}"
                         class="px-2.5 py-1 rounded-full text-xs font-extrabold transition-all ${p.i_supported ? 'bg-amber-400 text-slate-900' : 'bg-indigo-50 text-indigo-900 hover:bg-indigo-100'}"
@@ -817,7 +818,7 @@ window.CCMVR_APP = (function () {
     // --- HUB PHASE 2 : Consolidation en assemblée communale (Panier 3 idées + Code communal) ---
     async function loadPhase2View() {
         const cloudEl = document.getElementById('p2-catalog-cloud');
-        cloudEl.innerHTML = '<div class="text-sm text-slate-400 py-8">Chargement du catalogue unique du territoire...</div>';
+        cloudEl.innerHTML = '<div class="text-sm text-slate-600 py-8">Chargement du catalogue unique du territoire...</div>';
         try {
             const items = await API.getTerritoryCatalog(state.currentTheme, state.elu.id, state.commune) || [];
             state.catalogItems = items;
@@ -842,7 +843,7 @@ window.CCMVR_APP = (function () {
         document.getElementById('p2-basket-count').textContent = `${state.basketDraftIds.length} / 3`;
         const basketEl = document.getElementById('p2-basket-list');
         if (state.basketDraftIds.length === 0) {
-            basketEl.innerHTML = '<div class="text-xs text-slate-400 italic py-3">Aucune proposition sélectionnée dans le panier de la commune.</div>';
+            basketEl.innerHTML = '<div class="text-xs text-slate-600 italic py-3">Aucune proposition sélectionnée dans le panier de la commune.</div>';
         } else {
             basketEl.innerHTML = state.basketDraftIds.map((id, idx) => {
                 const p = state.catalogItems.find(x => x.id === id);
@@ -853,7 +854,7 @@ window.CCMVR_APP = (function () {
                             <span class="w-7 h-7 rounded-full bg-ccmvr_orange text-white text-xs font-extrabold flex items-center justify-center shrink-0">#${idx + 1}</span>
                             <div class="min-w-0">
                                 <div class="font-bold text-sm text-slate-900 truncate">${escapeHtml(p.intitule)}</div>
-                                <div class="text-[11px] text-slate-500">${escapeHtml(p.cout_investissement)} · ${escapeHtml(p.echeance)}</div>
+                                <div class="text-xs text-slate-500">${escapeHtml(p.cout_investissement)} · ${escapeHtml(p.echeance)}</div>
                             </div>
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
@@ -894,7 +895,7 @@ window.CCMVR_APP = (function () {
         const cloudEl = document.getElementById('p2-catalog-cloud');
         const listEl = document.getElementById('p2-catalog-list');
         if (filtered.length === 0) {
-            cloudEl.innerHTML = '<div class="text-sm text-slate-400 italic py-6">Aucune idée trouvée dans le catalogue territorial.</div>';
+            cloudEl.innerHTML = '<div class="text-sm text-slate-600 italic py-6">Aucune idée trouvée dans le catalogue territorial.</div>';
             listEl.innerHTML = '';
             return;
         }
@@ -905,7 +906,7 @@ window.CCMVR_APP = (function () {
             return `
                 <div class="cloud-bubble ${inBasket ? 'in-basket' : ''}" style="--bubble-idx:${idx};">
                     <span class="font-bold px-1" data-p2-detail="${escapeHtml(p.id)}">
-                        ${rang ? `<span class="mr-1 px-1.5 py-0.5 rounded-full bg-white text-amber-800 text-[10px] font-extrabold">#${rang}</span>` : ''}
+                        ${rang ? `<span class="mr-1 px-1.5 py-0.5 rounded-full bg-white text-amber-800 text-xs font-extrabold">#${rang}</span>` : ''}
                         ${escapeHtml(p.intitule)}
                     </span>
                     <button type="button" data-p2-toggle="${escapeHtml(p.id)}"
@@ -1005,7 +1006,7 @@ window.CCMVR_APP = (function () {
     // --- HUB PHASE 3 : Séance Commission EPCI (Vote smartphone en direct) ---
     async function loadPhase3View(silent = false) {
         const listEl = document.getElementById('p3-items-list');
-        if (!silent) listEl.innerHTML = '<div class="text-sm text-slate-400 py-8 text-center">Chargement de la séance de commission...</div>';
+        if (!silent) listEl.innerHTML = '<div class="text-sm text-slate-600 py-8 text-center">Chargement de la séance de commission...</div>';
         try {
             state.commissionData = await API.getCommissionSession(state.currentTheme, state.elu.id);
             renderPhase3View();
@@ -1031,7 +1032,7 @@ window.CCMVR_APP = (function () {
         const items = state.commissionData.items || [];
         const listEl = document.getElementById('p3-items-list');
         if (items.length === 0) {
-            listEl.innerHTML = '<div class="text-sm text-slate-400 italic text-center py-8">Aucune proposition sur cette thématique.</div>';
+            listEl.innerHTML = '<div class="text-sm text-slate-600 italic text-center py-8">Aucune proposition sur cette thématique.</div>';
             return;
         }
 
@@ -1054,9 +1055,9 @@ window.CCMVR_APP = (function () {
                     <p class="text-xs text-slate-600 line-clamp-2 mb-2">${escapeHtml(p.description)}</p>
                     ${(p.communes_list && p.communes_list.length) ? `
                         <div class="flex flex-wrap gap-1 mb-3">
-                            ${p.communes_list.map(c => `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-900">${escapeHtml(c)}</span>`).join('')}
+                            ${p.communes_list.map(c => `<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-900">${escapeHtml(c)}</span>`).join('')}
                         </div>
-                    ` : '<div class="text-[11px] text-slate-400 italic mb-3">Non retenue dans un panier communal (issue du catalogue)</div>'}
+                    ` : '<div class="text-xs text-slate-600 italic mb-3">Non retenue dans un panier communal (issue du catalogue)</div>'}
 
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
                         <div class="flex items-center gap-3 text-xs font-bold">
@@ -1291,7 +1292,7 @@ window.CCMVR_APP = (function () {
             <div class="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-white border border-amber-200 text-xs">
                 <div class="min-w-0">
                     <div class="font-bold text-slate-900 truncate">${escapeHtml(m.item.intitule)}</div>
-                    <div class="text-[11px] text-slate-500 line-clamp-1">${escapeHtml(m.item.description)}</div>
+                    <div class="text-xs text-slate-500 line-clamp-1">${escapeHtml(m.item.description)}</div>
                 </div>
                 <button type="button" data-dup-support="${escapeHtml(m.item.id)}"
                     class="px-2.5 py-1 rounded-lg font-bold shrink-0 ${m.item.i_supported ? 'bg-amber-400 text-slate-900' : 'bg-indigo-50 text-indigo-900 hover:bg-indigo-100'}">
@@ -1416,7 +1417,7 @@ window.CCMVR_APP = (function () {
         const echWrap = document.getElementById('prop-echeance-cards');
         echWrap.innerHTML = CFG.ECHEANCES.map(e => `
             <button type="button" data-echeance="${escapeHtml(e.value)}" class="choice-card ${state.propDraft.echeance === e.value ? 'selected' : ''}">
-                <div class="text-[11px] font-bold uppercase tracking-wider text-amber-600">${escapeHtml(e.short)}</div>
+                <div class="text-xs font-bold uppercase tracking-wider text-amber-600">${escapeHtml(e.short)}</div>
                 <div class="font-bold text-sm text-slate-800 mt-0.5">${escapeHtml(e.label)}</div>
                 <div class="text-xs text-slate-500 mt-0.5">${escapeHtml(e.badge)}</div>
             </button>
@@ -1664,6 +1665,40 @@ window.CCMVR_APP = (function () {
             renderConstellation();
         });
         document.getElementById('btn-merci-home').addEventListener('click', () => goToStep('step-accueil'));
+
+        // Fermeture modales standard (clic fond sombre + touche Échap)
+        const backdropClosableIds = [
+            'qr-modal', 'summary-modal', 'prop-detail-modal', 'prop-modal',
+            'admin-login-modal', 'admin-basket-modal', 'admin-merge-modal', 'admin-edit-modal'
+        ];
+        backdropClosableIds.forEach(id => {
+            const modal = document.getElementById(id);
+            if (!modal) return;
+            modal.addEventListener('click', e => {
+                if (e.target === modal) modal.classList.remove('active');
+            });
+        });
+
+        document.addEventListener('keydown', e => {
+            if (e.key !== 'Escape') return;
+            const escPriorityIds = [
+                'admin-edit-modal', 'admin-merge-modal', 'admin-basket-modal',
+                'prop-modal', 'prop-detail-modal', 'summary-modal', 'qr-modal', 'admin-login-modal'
+            ];
+            for (const id of escPriorityIds) {
+                const modal = document.getElementById(id);
+                if (modal && modal.classList.contains('active')) {
+                    modal.classList.remove('active');
+                    return;
+                }
+            }
+            const projectorWrap = document.getElementById('adm-comm-panel-wrap');
+            if (projectorWrap && projectorWrap.classList.contains('projector-fullscreen')) {
+                projectorWrap.classList.remove('projector-fullscreen');
+                const fsBtn = document.getElementById('btn-comm-fullscreen');
+                if (fsBtn) fsBtn.textContent = '🖥️ Plein écran vidéoprojecteur';
+            }
+        });
     }
 
     return { init, showToast };

@@ -352,14 +352,14 @@ window.CCMVR_ADMIN = (function () {
         // Matrice 14×12 (idées déposées / panier X/3)
         const matrixEl = document.getElementById('adm-matrix-container');
         const headerCells = CFG.THEMATIQUES.map(t =>
-            `<th class="p-1.5 text-center text-[10px] font-bold text-slate-600" title="${escapeHtml(t.label)}">${t.icon}<div class="truncate max-w-[54px]">${escapeHtml(t.shortLabel)}</div></th>`
+            `<th class="p-1.5 text-center text-xs font-bold text-slate-600" title="${escapeHtml(t.label)}">${t.icon}<div class="truncate max-w-[54px]">${escapeHtml(t.shortLabel)}</div></th>`
         ).join('');
 
         const rowsHtml = CFG.COMMUNES.map(c => {
             const cells = CFG.THEMATIQUES.map(t => {
                 const ideas = activeItems.filter(p => p.commune === c && p.thematique === t.id).length;
                 const basket = adm.raw.paniers_communes.filter(b => b.commune === c && b.thematique === t.id).length;
-                let bg = 'bg-slate-100 text-slate-400';
+                let bg = 'bg-slate-100 text-slate-600';
                 if (basket === 3) bg = 'bg-emerald-600 text-white';
                 else if (basket > 0) bg = 'bg-amber-200 text-amber-950';
                 else if (ideas > 0) bg = 'bg-indigo-100 text-indigo-900';
@@ -376,7 +376,7 @@ window.CCMVR_ADMIN = (function () {
         }).join('');
 
         matrixEl.innerHTML = `
-            <div class="text-[11px] text-slate-500 mb-2">Format cellule : <strong>idées déposées / choix panier (sur 3)</strong></div>
+            <div class="text-xs text-slate-500 mb-2">Format cellule : <strong>idées déposées / choix panier (sur 3)</strong></div>
             <table class="w-full border-collapse">
                 <thead><tr class="border-b border-slate-200"><th class="text-left text-xs font-bold text-slate-500 pb-2">Commune</th>${headerCells}</tr></thead>
                 <tbody>${rowsHtml}</tbody>
@@ -428,7 +428,7 @@ window.CCMVR_ADMIN = (function () {
             <div class="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-2.5">
                 <div class="flex items-center justify-between">
                     <div class="text-xs sm:text-sm font-extrabold text-ccmvr_indigo">⚡ ${pairs.length} doublon(s) potentiel(s) détecté(s) automatiquement</div>
-                    <span class="text-[11px] text-slate-500">Analyse lexicale locale</span>
+                    <span class="text-xs text-slate-500">Analyse lexicale locale</span>
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
                     ${pairs.map(pr => {
@@ -437,8 +437,8 @@ window.CCMVR_ADMIN = (function () {
                             <div class="p-3 rounded-xl bg-white border border-indigo-100 flex items-center justify-between gap-2 text-xs">
                                 <div class="min-w-0">
                                     <div class="font-bold text-amber-700">${th.icon} ${escapeHtml(th.shortLabel)} · Similarité ${pr.score}%</div>
-                                    <div class="font-semibold text-slate-900 truncate">1. ${escapeHtml(pr.a.intitule)} <span class="text-slate-400">(${escapeHtml(pr.a.commune)})</span></div>
-                                    <div class="font-semibold text-slate-900 truncate">2. ${escapeHtml(pr.b.intitule)} <span class="text-slate-400">(${escapeHtml(pr.b.commune)})</span></div>
+                                    <div class="font-semibold text-slate-900 truncate">1. ${escapeHtml(pr.a.intitule)} <span class="text-slate-600">(${escapeHtml(pr.a.commune)})</span></div>
+                                    <div class="font-semibold text-slate-900 truncate">2. ${escapeHtml(pr.b.intitule)} <span class="text-slate-600">(${escapeHtml(pr.b.commune)})</span></div>
                                 </div>
                                 <button type="button" data-quick-merge-a="${escapeHtml(pr.a.id)}" data-quick-merge-b="${escapeHtml(pr.b.id)}"
                                     class="px-3 py-1.5 rounded-lg bg-ccmvr_indigo text-white font-bold shrink-0 hover:bg-indigo-800">
@@ -485,11 +485,11 @@ window.CCMVR_ADMIN = (function () {
                     <td class="py-2.5 px-2 text-xs text-slate-700">${escapeHtml(p.auteur_nom)}</td>
                     <td class="py-2.5 px-2 text-sm font-bold text-slate-900 max-w-xs">
                         ${escapeHtml(p.intitule)}
-                        ${isMerged ? '<span class="ml-1 text-[10px] px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">Fusionnée</span>' : ''}
+                        ${isMerged ? '<span class="ml-1 text-xs px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">Fusionnée</span>' : ''}
                     </td>
                     <td class="py-2.5 px-2 text-xs font-extrabold text-center">
                         <span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-900">${p.communesCount} comm.</span>
-                        <span class="text-slate-400 ml-1">👍${p.soutiensCount}</span>
+                        <span class="text-slate-600 ml-1">👍${p.soutiensCount}</span>
                     </td>
                     <td class="py-2.5 px-2 text-xs">${escapeHtml(p.cout_investissement)}</td>
                     <td class="py-2.5 px-2 text-right whitespace-nowrap space-x-1">
@@ -502,7 +502,7 @@ window.CCMVR_ADMIN = (function () {
                     </td>
                 </tr>
             `;
-        }).join('') || '<tr><td colspan="8" class="py-8 text-center text-slate-400">Aucune proposition trouvée.</td></tr>';
+        }).join('') || '<tr><td colspan="8" class="py-8 text-center text-slate-600">Aucune proposition trouvée.</td></tr>';
 
         tbody.querySelectorAll('[data-merge-check]').forEach(cb => cb.addEventListener('change', () => {
             const id = cb.getAttribute('data-merge-check');
@@ -607,7 +607,7 @@ window.CCMVR_ADMIN = (function () {
                         </div>
                     </div>
                 `;
-            }).filter(Boolean).join('') || '<div class="text-center py-10 text-slate-400">Aucune idée à classer.</div>';
+            }).filter(Boolean).join('') || '<div class="text-center py-10 text-slate-600">Aucune idée à classer.</div>';
         } else {
             const communes = adm.filters.commune ? [adm.filters.commune] : CFG.COMMUNES;
             container.innerHTML = communes.map(c => {
@@ -626,13 +626,13 @@ window.CCMVR_ADMIN = (function () {
                                         <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">Rang #${b.rang}</span>
                                     </div>
                                     <div class="font-bold text-slate-900 text-sm">${escapeHtml(p ? p.intitule : '(Supprimée)')}</div>
-                                    <div class="text-[11px] text-slate-500 mt-1">Validé par : ${escapeHtml(b.valide_par || '-')}</div>
+                                    <div class="text-xs text-slate-500 mt-1">Validé par : ${escapeHtml(b.valide_par || '-')}</div>
                                 </div>`;
                             }).join('')}
                         </div>
                     </div>
                 `;
-            }).filter(Boolean).join('') || '<div class="text-center py-10 text-slate-400">Aucun panier communal enregistré pour cette sélection.</div>';
+            }).filter(Boolean).join('') || '<div class="text-center py-10 text-slate-600">Aucun panier communal enregistré pour cette sélection.</div>';
         }
     }
 
@@ -664,7 +664,7 @@ window.CCMVR_ADMIN = (function () {
         document.getElementById('adm-basket-count').textContent = adm.adminBasketIds.length;
         const selEl = document.getElementById('adm-basket-selected');
         if (adm.adminBasketIds.length === 0) {
-            selEl.innerHTML = '<div class="text-xs text-slate-400 italic">Aucune proposition dans ce panier.</div>';
+            selEl.innerHTML = '<div class="text-xs text-slate-600 italic">Aucune proposition dans ce panier.</div>';
         } else {
             selEl.innerHTML = adm.adminBasketIds.map((pid, idx) => {
                 const p = adm.enriched.find(x => x.id === pid);
@@ -706,7 +706,7 @@ window.CCMVR_ADMIN = (function () {
                 <div class="p-2.5 rounded-xl border ${inB ? 'border-amber-400 bg-amber-50/40' : 'border-slate-200 bg-white'} flex items-center justify-between gap-2 text-xs">
                     <div class="min-w-0">
                         <div class="font-bold text-slate-900 truncate">${escapeHtml(p.intitule)}</div>
-                        <div class="text-[11px] text-slate-500">${escapeHtml(p.commune)} · ${p.communesCount} soutien(s)</div>
+                        <div class="text-xs text-slate-500">${escapeHtml(p.commune)} · ${p.communesCount} soutien(s)</div>
                     </div>
                     <button type="button" data-ab-toggle="${escapeHtml(p.id)}"
                         class="px-3 py-1 rounded-lg font-bold shrink-0 ${inB ? 'bg-amber-200 text-amber-950' : 'bg-indigo-900 text-white'}">
@@ -714,7 +714,7 @@ window.CCMVR_ADMIN = (function () {
                     </button>
                 </div>
             `;
-        }).join('') || '<div class="text-xs text-slate-400 italic">Aucune proposition active sur cette thématique.</div>';
+        }).join('') || '<div class="text-xs text-slate-600 italic">Aucune proposition active sur cette thématique.</div>';
 
         catEl.querySelectorAll('[data-ab-toggle]').forEach(btn => btn.addEventListener('click', () => {
             const pid = btn.getAttribute('data-ab-toggle');
@@ -778,7 +778,7 @@ window.CCMVR_ADMIN = (function () {
 
         const listEl = document.getElementById('adm-comm-list');
         if (items.length === 0) {
-            listEl.innerHTML = '<div class="text-center py-10 text-slate-400">Aucune proposition active sur cette thématique.</div>';
+            listEl.innerHTML = '<div class="text-center py-10 text-slate-600">Aucune proposition active sur cette thématique.</div>';
         } else {
             listEl.innerHTML = items.map((p, idx) => {
                 const arb = p.arbitrage || {};

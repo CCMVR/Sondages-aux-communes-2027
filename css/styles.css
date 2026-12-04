@@ -176,7 +176,7 @@ h1, h2, h3, h4, .font-display {
 
 .commune-label {
     font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: 9.5px;
+    font-size: 11.5px;
     font-weight: 700;
     fill: #334155;
     text-anchor: middle;
@@ -184,7 +184,7 @@ h1, h2, h3, h4, .font-display {
     pointer-events: none;
     paint-order: stroke;
     stroke: rgba(255, 255, 255, 0.92);
-    stroke-width: 3px;
+    stroke-width: 3.4px;
     stroke-linejoin: round;
 }
 
@@ -216,7 +216,7 @@ h1, h2, h3, h4, .font-display {
 .constellation-stage {
     position: relative;
     width: 100%;
-    max-width: 680px;
+    max-width: 720px;
     aspect-ratio: 1 / 1;
     margin: 0 auto;
 }
@@ -239,8 +239,8 @@ h1, h2, h3, h4, .font-display {
     left: 50%;
     top: 50%;
     transform: translate(-50%, -50%);
-    width: 152px;
-    height: 152px;
+    width: 162px;
+    height: 162px;
     border-radius: 9999px;
     background: linear-gradient(145deg, var(--ccmvr-indigo) 0%, #5b4d96 100%);
     color: #fff;
@@ -264,8 +264,8 @@ h1, h2, h3, h4, .font-display {
 .constellation-node {
     position: absolute;
     transform: translate(-50%, -50%);
-    width: 116px;
-    height: 116px;
+    width: 126px;
+    height: 126px;
     border-radius: 1.5rem;
     background: rgba(255, 255, 255, 0.96);
     border: 2px solid rgba(66, 57, 107, 0.12);
@@ -365,6 +365,23 @@ h1, h2, h3, h4, .font-display {
     50% { transform: translateY(-4px); }
 }
 
+@media (max-width: 640px) {
+    .cloud-stage {
+        padding: 0.9rem 0.75rem;
+        gap: 0.65rem;
+    }
+    .cloud-bubble {
+        width: 100%;
+        border-radius: 1rem;
+        padding: 0.75rem 0.9rem;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        font-size: 0.95rem !important;
+        line-height: 1.35;
+        animation: none;
+    }
+}
+
 /* Cartes cliquables formulaire & choix */
 .choice-card {
     border: 2px solid #e2e8f0;
@@ -420,6 +437,14 @@ h1, h2, h3, h4, .font-display {
     overflow-y: auto;
 }
 
+@media (max-width: 640px) {
+    .modal-overlay {
+        align-items: flex-start;
+        padding: 0.75rem;
+        padding-top: 1rem;
+    }
+}
+
 .modal-overlay.active { display: flex; animation: fadeInModal 0.2s ease-out; }
 @keyframes fadeInModal { from { opacity: 0; } to { opacity: 1; } }
 
@@ -451,6 +476,16 @@ h1, h2, h3, h4, .font-display {
 ::-webkit-scrollbar { width: 7px; height: 7px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 9999px; }
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+    .mesh-bg, .cloud-bubble { animation: none !important; }
+}
 
 @media print {
     body > *:not(#print-fiche-container) { display: none !important; }
