@@ -331,6 +331,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
+#variable_conflict use_column
 DECLARE
     v_commune text := trim(coalesce(p_commune, ''));
     v_prenom text := regexp_replace(trim(coalesce(p_prenom, '')), '\s+', ' ', 'g');
@@ -346,7 +347,7 @@ BEGIN
     RETURN QUERY
     INSERT INTO public.mandat2027_elus (commune, prenom, nom, nom_normalise, last_seen_at)
     VALUES (v_commune, v_prenom, v_nom, v_norm, now())
-    ON CONFLICT (commune, nom_normalise)
+    ON CONFLICT ON CONSTRAINT mandat2027_elus_commune_nom_unique
     DO UPDATE SET
         prenom = EXCLUDED.prenom,
         nom = EXCLUDED.nom,
