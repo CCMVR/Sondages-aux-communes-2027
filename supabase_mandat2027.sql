@@ -2089,56 +2089,163 @@ DECLARE
         'Saint-Pal-de-Chalencon', 'Saint-Pal-de-Mons', 'Sainte-Sigolène',
         'Solignac-sous-Roche', 'Tiranges', 'Valprivas'
     ];
+    -- Taille réaliste de conseil / participation par commune (Monistrol 18, Ste-Sigolène 14, Bas 12, etc.)
+    v_elu_targets integer[] := ARRAY[12, 10, 3, 6, 5, 3, 18, 2, 5, 9, 14, 3, 4, 6];
     v_themes text[] := ARRAY[
         'eau_assainissement', 'environnement_energie', 'enfance_jeunesse_solidarite',
         'sport_culture', 'mobilite', 'economie', 'tourisme', 'gemapi',
         'batiment_travaux', 'dechets', 'cooperation_mutualisation', 'logement_pvd'
     ];
-    v_prenoms text[] := ARRAY['Claire', 'Marc', 'Sophie', 'Jean-Luc', 'Nadia', 'Philippe', 'Isabelle', 'Laurent', 'Céline', 'Thierry', 'Valérie', 'Olivier', 'Hélène', 'Benoît'];
-    v_noms text[] := ARRAY['Martin', 'Bernard', 'Faure', 'Roux', 'Blanc', 'Girard', 'Morel', 'Fournier', 'Gauthier', 'Vial', 'Perrin', 'Roche', 'Clément', 'Reynaud'];
+    v_prenoms text[] := ARRAY[
+        'Claire', 'Marc', 'Sophie', 'Jean-Luc', 'Nadia', 'Philippe', 'Isabelle', 'Laurent', 'Céline',
+        'Thierry', 'Valérie', 'Olivier', 'Hélène', 'Benoît', 'Sandrine', 'Christophe', 'Anne', 'Patrick',
+        'Nathalie', 'Éric'
+    ];
+    v_noms text[] := ARRAY[
+        'Martin', 'Bernard', 'Faure', 'Roux', 'Blanc', 'Girard', 'Morel', 'Fournier', 'Gauthier',
+        'Vial', 'Perrin', 'Roche', 'Clément', 'Reynaud', 'Masson', 'Guérin', 'Boyer', 'Chevalier',
+        'Mercier', 'Moulin'
+    ];
     v_invests text[] := ARRAY['< 50 k€', '50 à 200 k€', '> 200 k€', 'Je ne sais pas'];
     v_foncts text[] := ARRAY['Aucun', '< 10 k€', '10 à 50 k€', '> 50 k€'];
     v_echs text[] := ARRAY['Début de mandat (2026-2027)', 'Milieu de mandat (2028-2029)', 'Fin de mandat (2030-2032)'];
     v_publics text[] := ARRAY['Tous les habitants', 'Familles / Enfance / Jeunesse', 'Seniors / Publics fragiles', 'Communes / Services publics', 'Entreprises / Commerces / Agriculture', 'Associations / Sport & Culture', 'Visiteurs / Touristes'];
     v_besoins text[] := ARRAY['Créer un nouvel équipement ou service', 'Rénover / moderniser / sécuriser l''existant', 'Mutualiser des moyens entre communes', 'Transition écologique / énergie / eau', 'Attractivité économique / emploi / tourisme', 'Mobilité / déplacements / accessibilité', 'Lien social / solidarité / culture / sport'];
-    v_titles text[] := ARRAY[
-        'Schéma directeur de sécurisation de la ressource en eau potable',
+    -- 12 thématiques × 9 idées distinctes (108 intitulés réalistes CCMVR, dont variantes proches pour tester les fusions)
+    v_catalog text[] := ARRAY[
+        -- 1. eau_assainissement (1..9)
+        'Schéma directeur de sécurisation de l''eau potable',
+        'Renouvellement prioritaire des réseaux fuyards en centre-bourg',
+        'Modernisation des stations d''épuration rurales',
+        'Interconnexion des réservoirs pour prévenir les sécheresses',
+        'Récupération des eaux pluviales sur les bâtiments publics',
+        'Aide au raccordement et contrôle de l''assainissement non collectif',
+        'Télégestion et détection précoce des fuites sur le réseau',
+        'Protection pérenne des captages d''eau potable',
+        'Tarification incitative et sensibilisation aux économies d''eau',
+        -- 2. environnement_energie (10..18)
         'Réseau de chaleur bois-énergie pour les équipements publics',
-        'Pôle intercommunal petite enfance et relais familles itinérant',
-        'Pass culture et sport jeune à l''échelle des 14 communes',
-        'Voie verte cyclable et sécurisation des liaisons douces inter-bourgs',
-        'Pépinière d''artisans et foncier économique mutualisé',
-        'Valorisation des Gorges de la Loire et signalétique VTT unifiée',
-        'Restauration des zones humides et prévention des crues',
-        'Programme de rénovation thermique des bâtiments communaux',
-        'Déploiement du compostage collectif et réduction des ordures résiduelles',
-        'Groupement d''achat et brigade technique mutualisée entre mairies',
-        'Opération programmée d''amélioration de l''habitat en centre-bourg'
-    ];
-    v_alt_titles text[] := ARRAY[
-        'Modernisation des stations d''épuration et réduction des fuites',
         'Ombrières photovoltaïques sur les parkings communautaires',
-        'Maison des adolescents et accompagnement des seniors isolés',
-        'Soutien mutualisé aux festivals et équipements sportifs structurants',
-        'Navette à la demande et covoiturage organisé vers les bassins d''emploi',
-        'Plateforme d''achats locaux et circuits courts pour la restauration collective',
-        'Accueil touristique connecté et circuits patrimoniaux des chapelles',
-        'Entretien coordonné des berges et gestion des eaux pluviales',
-        'Accessibilité PMR des mairies et équipements scolaires',
-        'Modernisation des déchèteries et ressourcerie intercommunale',
-        'Mutualisation des logiciels métiers et cybersécurité des communes',
-        'Aide à la remise sur le marché des logements vacants en cœur de village'
+        'Plan de sobriété et extinction nocturne coordonnée de l''éclairage',
+        'Aide à l''isolation thermique et aux pompes à chaleur des ménages',
+        'Déploiement de toitures solaires en autoconsommation collective',
+        'Trame verte, haies bocagères et lutte contre les îlots de chaleur',
+        'Plateforme intercommunale de rénovation énergétique (guichet unique)',
+        'Remplacement progressif de la flotte par des véhicules électriques',
+        'Création d''une société citoyenne de production d''énergie locale',
+        -- 3. enfance_jeunesse_solidarite (19..27)
+        'Pôle intercommunal petite enfance et crèche multi-accueil',
+        'Relais petite enfance itinérant dans les bourgs ruraux',
+        'Maison des adolescents et accueil jeunes intercommunal',
+        'Dispositif de lutte contre l''isolement des seniors et portage de repas',
+        'Bus France Services itinérant dans les 14 communes',
+        'Soutien aux accueils de loisirs sans hébergement (ALSH) pendant les vacances',
+        'Bourse au permis de conduire et engagement citoyen des jeunes',
+        'Maison de santé pluridisciplinaire et accueil de jeunes médecins',
+        'Réseau d''aidants familiaux et séjours de répit',
+        -- 4. sport_culture (28..36)
+        'Pass culture et sport jeune à l''échelle des 14 communes',
+        'Réseau intercommunal des médiathèques et carte unique de prêt',
+        'Rénovation et mutualisation des gymnases et terrains synthétiques',
+        'Soutien coordonné aux festivals et saisons culturelles locales',
+        'École de musique intercommunale délocalisée dans les écoles',
+        'Création d''un pôle aquatique / modernisation de la piscine',
+        'Aide à l''équipement des associations sportives et culturelles',
+        'Micro-folie et musée numérique itinérant dans les villages',
+        'Parcours sportifs en plein air et city-stades de proximité',
+        -- 5. mobilite (37..45)
+        'Voie verte cyclable intercommunale et liaisons douces sécurisées',
+        'Piste cyclable sécurisée entre les principaux bourgs et zones d''emploi',
+        'Transport à la demande (TAD) pour les seniors et non-motorisés',
+        'Aires de covoiturage aménagées aux entrées du territoire',
+        'Bornes de recharge pour véhicules électriques dans chaque commune',
+        'Vélos à assistance électrique en location longue durée (VAE)',
+        'Navette régulière vers les gares TER et pôles scolaires',
+        'Sécurisation des traversées piétonnes et cheminements écoles',
+        'Plan de mobilité employeurs et vélo-écoles dans les collèges',
+        -- 6. economie (46..54)
+        'Pépinière d''artisans et hôtel d''entreprises mutualisé',
+        'Requalification et extension des zones d''activités économiques',
+        'Plateforme d''achats locaux pour la restauration collective',
+        'Soutien à la transmission et reprise des commerces de proximité',
+        'Fonds d''aide à l''installation des jeunes agriculteurs et circuits courts',
+        'Tiers-lieu coworking et télétravail au cœur du territoire',
+        'Abattoir / atelier de transformation agricole mutualisé',
+        'Charte d''achat public responsable favorisant les PME locales',
+        'Animation d''un club des entreprises et forum annuel de l''emploi',
+        -- 7. tourisme (55..63)
+        'Valorisation des Gorges de la Loire et belvédères sécurisés',
+        'Signalétique unifiée VTT, trail et randonnée pédestre',
+        'Office de tourisme connecté et bornes d''information 24/7',
+        'Circuit patrimonial des chapelles, châteaux et bourgs de caractère',
+        'Aires d''accueil camping-cars éco-responsables et haltes fluviales',
+        'Promotion de l''itinérance douce et hébergements insolites',
+        'Label « Terroir & Savoir-faire CCMVR » pour les producteurs',
+        'Aménagement de sites de baignade et bases nautiques estivales',
+        'Calendrier numérique unique des manifestations touristiques',
+        -- 8. gemapi (64..72)
+        'Restauration des zones humides et zones d''expansion des crues',
+        'Entretien coordonné des berges de la Loire et de ses affluents',
+        'Programme de prévention des inondations sur les points noirs',
+        'Lutte contre les espèces invasives (renouée du Japon, ambroisie)',
+        'Désimperméabilisation des cours d''école et parkings communaux',
+        'Surveillance hydrologique et alerte crue en temps réel',
+        'Réhabilitation des seuils et continuité écologique des rivières',
+        'Sensibilisation des riverains à la gestion des eaux pluviales',
+        'Plan d''action contre les ruissellements agricoles et routiers',
+        -- 9. batiment_travaux (73..81)
+        'Programme pluriannuel de rénovation thermique des bâtiments publics',
+        'Mise en accessibilité PMR des mairies et équipements communautaires',
+        'Centralisation et suivi énergétique en temps réel du patrimoine bâti',
+        'Mutualisation d''une équipe technique pour les gros travaux communaux',
+        'Désamiantage et réfection des toitures des bâtiments anciens',
+        'Construction d''un centre technique intercommunal partagé',
+        'Végétalisation des abords et îlots de fraîcheur des équipements',
+        'Audit sécurité incendie et mise aux normes des salles polyvalentes',
+        'Recours aux matériaux biosourcés locaux dans les marchés publics',
+        -- 10. dechets (82..90)
+        'Déploiement du compostage collectif et broyage des déchets verts',
+        'Modernisation des déchèteries et création d''une ressourcerie',
+        'Généralisation de la tarification incitative (TEOMI)',
+        'Lutte contre les dépôts sauvages par vidéoverbalisation mobile',
+        'Extension des points d''apport volontaire et tri des biodéchets',
+        'Réduction des déchets dans les écoles et manifestations locales',
+        'Collecte spécifique pour les professionnels et artisans',
+        'Broyage à domicile et réemploi des matériaux du BTP',
+        'Campagne territoire zéro gaspillage alimentaire en cantine',
+        -- 11. cooperation_mutualisation (91..99)
+        'Groupement de commandes et achats mutualisés entre les 14 mairies',
+        'Brigade technique et parc de matériel partagé (nacelle, balayeuse)',
+        'Service commun d''instruction des autorisations d''urbanisme (ADS)',
+        'Mutualisation de la cybersécurité, RGPD et logiciels métiers',
+        'Secrétariat de mairie itinérant et renfort administratif partagé',
+        'Pôle commun d''ingénierie pour monter les dossiers de subventions',
+        'Partage de salles, véhicules et minibus entre communes voisines',
+        'Formation conjointe des élus et des agents communaux',
+        'Schéma de mutualisation des polices municipales / gardes champêtres',
+        -- 12. logement_pvd (100..108)
+        'Opération programmée d''amélioration de l''habitat (OPAH) en centre-bourg',
+        'Aide à la remise sur le marché des logements vacants',
+        'Création de logements locatifs sociaux et intermédiaires adaptés',
+        'Résidence seniors et habitat inclusif proche des commerces',
+        'Fonds de soutien à la rénovation des façades en cœur de village',
+        'Hébergement temporaire pour jeunes travailleurs et saisonniers',
+        'Lutte contre la précarité énergétique et l''habitat indigne',
+        'Reconversion de friches urbaines en logements durables',
+        'Accompagnement des propriétaires bailleurs pour le conventionnement'
     ];
     c_idx integer;
     e_idx integer;
     t_idx integer;
-    k integer;
+    p_idx integer;
     v_commune text;
     v_theme text;
+    v_elu_target integer;
     v_elu_id uuid;
     v_elu_ids uuid[];
-    v_prop_id uuid;
+    v_num_props integer;
     v_intitule text;
+    v_voix integer;
     v_elu_count integer := 0;
     v_prop_count integer := 0;
     v_basket_count integer := 0;
@@ -2155,9 +2262,11 @@ BEGIN
 
     FOR c_idx IN 1..array_length(v_communes, 1) LOOP
         v_commune := v_communes[c_idx];
+        v_elu_target := v_elu_targets[c_idx];
         v_elu_ids := '{}';
 
-        FOR e_idx IN 1..3 LOOP
+        -- Création des élus réalistes selon la taille de la commune
+        FOR e_idx IN 1..v_elu_target LOOP
             INSERT INTO public.mandat2027_elus (commune, prenom, nom, nom_normalise, is_test)
             VALUES (
                 v_commune,
@@ -2174,69 +2283,81 @@ BEGIN
             v_elu_count := v_elu_count + 1;
         END LOOP;
 
-        -- Chaque commune dépose des idées sur 7 thématiques variées (avec doublons réalistes sur certains thèmes)
-        FOR k IN 0..6 LOOP
-            t_idx := ((c_idx + k * 2 - 1) % array_length(v_themes, 1)) + 1;
+        -- Répartition contrastée : grosses communes avec 6 à 9 idées sur plusieurs thèmes, petites communes plus pauvres (0 à 3)
+        FOR t_idx IN 1..12 LOOP
             v_theme := v_themes[t_idx];
 
-            -- Idée 1 (élu 1)
-            v_intitule := v_titles[t_idx] || ' (' || v_commune || ')';
-            INSERT INTO public.mandat2027_propositions (
-                commune, thematique, elu_id, auteur_nom, intitule, description, besoin_publics,
-                portee_communes, communes_concernees, cout_investissement, cout_fonctionnement,
-                financements, acteurs_associer, echeance, indicateurs, statut, origine_phase,
-                voix_commune_assemblee, is_test
-            ) VALUES (
-                v_commune, v_theme, v_elu_ids[1],
-                v_prenoms[((c_idx + 3) % 14) + 1] || ' ' || v_noms[((c_idx * 2 + 1) % 14) + 1],
-                left(v_intitule, 115),
-                'Action proposée pour répondre aux besoins identifiés sur ' || v_commune || ' et préparer la feuille de route intercommunale 2026-2032.',
-                'Public : ' || v_publics[((t_idx + c_idx) % 7) + 1] || ' | Besoin : ' || v_besoins[((t_idx + k) % 7) + 1],
-                CASE WHEN (c_idx + k) % 3 = 0 THEN 'toutes_communes' ELSE 'notre_commune' END,
-                ARRAY[v_commune],
-                v_invests[((c_idx + t_idx) % 4) + 1],
-                v_foncts[((c_idx + k) % 4) + 1],
-                'DETR (État), Région AuRA, Département 43',
-                ARRAY['Communes', 'Habitants'],
-                v_echs[((c_idx + k) % 3) + 1],
-                'Nombre de bénéficiaires et réalisation dans les délais',
-                'active', 1, 8 + ((c_idx + k) % 12), true
-            );
-            v_prop_count := v_prop_count + 1;
+            IF v_elu_target >= 12 THEN
+                -- Monistrol (18), Ste-Sigolène (14), Bas-en-Basset (12) : 6 à 9 idées sur la majorité des thèmes
+                IF ((c_idx + t_idx) % 4) = 0 THEN
+                    v_num_props := 3 + ((c_idx + t_idx) % 2);
+                ELSE
+                    v_num_props := 6 + ((c_idx * 3 + t_idx) % 4); -- 6, 7, 8 ou 9 idées
+                END IF;
+            ELSIF v_elu_target >= 9 THEN
+                -- Beauzac (10), St-Pal-de-Mons (9) : 5 à 7 idées sur les thèmes phares, 2-3 ailleurs
+                IF ((c_idx + t_idx) % 3) = 0 THEN
+                    v_num_props := 2 + ((c_idx + t_idx) % 2);
+                ELSE
+                    v_num_props := 5 + ((c_idx + t_idx) % 3); -- 5, 6 ou 7 idées
+                END IF;
+            ELSIF v_elu_target >= 5 THEN
+                -- Communes moyennes (5-6 élus) : 3 à 5 idées sur moitié des thèmes, 0 à 2 sur le reste
+                IF ((c_idx + t_idx) % 2) = 0 THEN
+                    v_num_props := 3 + ((c_idx + t_idx) % 3); -- 3, 4 ou 5 idées
+                ELSE
+                    v_num_props := (c_idx + t_idx) % 3; -- 0, 1 ou 2 idées
+                END IF;
+            ELSE
+                -- Petites communes rurales (2-4 élus) : plus pauvres (0 à 2 idées, parfois 3)
+                IF ((c_idx + t_idx) % 5) = 0 THEN
+                    v_num_props := 3;
+                ELSIF ((c_idx + t_idx) % 3) = 0 THEN
+                    v_num_props := 0;
+                ELSE
+                    v_num_props := 1 + ((c_idx + t_idx) % 2); -- 1 ou 2 idées
+                END IF;
+            END IF;
 
-            -- Idée 2 (élu 2) sur les 4 premières itérations pour avoir du choix en Étape 2
-            IF k < 4 THEN
-                v_intitule := v_alt_titles[t_idx] || ' — ' || v_commune;
+            IF v_num_props > 9 THEN
+                v_num_props := 9;
+            END IF;
+
+            FOR p_idx IN 1..v_num_props LOOP
+                v_elu_id := v_elu_ids[((p_idx - 1) % array_length(v_elu_ids, 1)) + 1];
+                v_intitule := v_catalog[((t_idx - 1) * 9) + p_idx] || ' (' || v_commune || ')';
+                v_voix := GREATEST(1, LEAST(v_elu_target, ROUND(v_elu_target * (0.85 - (p_idx - 1) * 0.08))::integer + ((c_idx + p_idx) % 3)));
+
                 INSERT INTO public.mandat2027_propositions (
                     commune, thematique, elu_id, auteur_nom, intitule, description, besoin_publics,
                     portee_communes, communes_concernees, cout_investissement, cout_fonctionnement,
                     financements, acteurs_associer, echeance, indicateurs, statut, origine_phase,
                     voix_commune_assemblee, is_test
                 ) VALUES (
-                    v_commune, v_theme, v_elu_ids[2],
-                    v_prenoms[((c_idx + 6) % 14) + 1] || ' ' || v_noms[((c_idx * 2 + 2) % 14) + 1],
-                    left(v_intitule, 115),
-                    'Proposition complémentaire issue de la consultation des élus de ' || v_commune || ' sur la thématique.',
-                    'Public : ' || v_publics[((t_idx + 2) % 7) + 1] || ' | Besoin : ' || v_besoins[((t_idx + 1) % 7) + 1],
-                    'plusieurs_communes',
-                    ARRAY[v_commune, v_communes[(c_idx % 14) + 1]],
-                    v_invests[((c_idx + k + 1) % 4) + 1],
-                    v_foncts[((t_idx + 1) % 4) + 1],
-                    'Fonds Vert, Département 43',
-                    ARRAY['Communes', 'Associations'],
-                    v_echs[((t_idx + k) % 3) + 1],
-                    'Taux de satisfaction des usagers et bilan annuel',
-                    'active', 1, 5 + ((c_idx * 2 + k) % 10), true
+                    v_commune, v_theme, v_elu_id,
+                    v_prenoms[((c_idx + p_idx * 3) % array_length(v_prenoms, 1)) + 1] || ' ' || v_noms[((c_idx * 2 + p_idx) % array_length(v_noms, 1)) + 1],
+                    left(v_intitule, 118),
+                    'Proposition détaillée portée par un élu de ' || v_commune || ' dans le cadre de la consultation 2026-2032 : mise en œuvre opérationnelle sur le terrain et évaluation annuelle.',
+                    'Public : ' || v_publics[((t_idx + p_idx) % 7) + 1] || ' | Besoin : ' || v_besoins[((t_idx + c_idx + p_idx) % 7) + 1],
+                    CASE WHEN (p_idx % 3) = 0 THEN 'toutes_communes' WHEN (p_idx % 2) = 0 THEN 'plusieurs_communes' ELSE 'notre_commune' END,
+                    CASE WHEN (p_idx % 2) = 0 THEN ARRAY[v_commune, v_communes[(c_idx % 14) + 1]] ELSE ARRAY[v_commune] END,
+                    v_invests[((c_idx + t_idx + p_idx) % 4) + 1],
+                    v_foncts[((c_idx + p_idx) % 4) + 1],
+                    CASE WHEN (p_idx % 2) = 0 THEN 'DETR (État), Région AuRA, Département 43' ELSE 'Fonds Vert, Agence de l''Eau, Autofinancement' END,
+                    ARRAY['Communes', 'Habitants'],
+                    v_echs[((c_idx + p_idx) % 3) + 1],
+                    'Nombre de bénéficiaires et bilan annuel en commission',
+                    'active', 1, v_voix, true
                 );
                 v_prop_count := v_prop_count + 1;
-            END IF;
+            END LOOP;
         END LOOP;
     END LOOP;
 
-    -- Étape 2 : Paniers communaux (uniquement parmi les idées de chaque commune !) pour les 12 premières communes
-    FOR c_idx IN 1..12 LOOP
+    -- Étape 2 : Paniers communaux (Top 3 parmi les idées de chaque commune) pour 11 communes (3 laissées en attente)
+    FOR c_idx IN 1..11 LOOP
         v_commune := v_communes[c_idx];
-        FOR t_idx IN 1..array_length(v_themes, 1) LOOP
+        FOR t_idx IN 1..12 LOOP
             v_theme := v_themes[t_idx];
             v_rang := 0;
             FOR v_pick IN
@@ -2254,8 +2375,8 @@ BEGIN
         END LOOP;
     END LOOP;
 
-    -- Étape 3 : Arbitrages Commission EPCI sur les 5 premières thématiques (Top 3 + grille)
-    FOR t_idx IN 1..5 LOOP
+    -- Étape 3 : Arbitrages Commission EPCI sur les 6 premières thématiques
+    FOR t_idx IN 1..6 LOOP
         v_theme := v_themes[t_idx];
         v_top3 := 0;
         FOR v_pick IN
@@ -2273,7 +2394,7 @@ BEGIN
                 indicateurs_valides, commentaire, is_test
             ) VALUES (
                 v_pick.id, v_theme,
-                14 - v_top3, 1 + (v_top3 % 2), 2,
+                16 - v_top3, 1 + (v_top3 % 2), 2,
                 (v_top3 <= 3),
                 'Oui',
                 ARRAY['Ambition', 'Exigence'],
