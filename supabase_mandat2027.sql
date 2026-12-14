@@ -2489,6 +2489,113 @@ GRANT EXECUTE ON FUNCTION public.mandat2027_get_commission_session(text, uuid, t
 GRANT EXECUTE ON FUNCTION public.mandat2027_cast_commission_vote(uuid, uuid, text, text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mandat2027_commission_save_arbitrage(text, text, uuid, integer, integer, integer, boolean, text, text[], text, text, text, text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mandat2027_commission_reorder_top3(text, text, uuid[]) TO anon, authenticated;
+
+-- 5.8 Confidentialité Étape 1 : masquer la liste publique des élus & permettre édition/suppression de ses propres idées
+REVOKE EXECUTE ON FUNCTION public.mandat2027_get_elus_commune(text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.mandat2027_get_elus_commune(text) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.mandat2027_update_my_proposition(
+    p_commune text,
+    p_thematique text,
+    p_elu_id uuid,
+    p_proposition_id uuid,
+    p_intitule text,
+    p_description text,
+    p_besoin_publics text,
+    p_portee_communes text,
+    p_communes_concernees text[],
+    p_cout_investissement text,
+    p_cout_fonctionnement text,
+    p_financements text,
+    p_acteurs_associer text[],
+    p_acteurs_autres text,
+    p_echeance text,
+    p_indicateurs text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_phase integer;
+BEGIN
+    v_phase := public.mandat2027_resolve_phase(trim(p_thematique));
+    IF v_phase <> 1 THEN
+        RAISE EXCEPTION 'La modification n''est possible que pendant l''Étape 1 (Boîte à idées).';
+    END IF;
+
+    IF trim(coalesce(p_intitule, '')) = '' OR trim(coalesce(p_description, '')) = '' OR trim(coalesce(p_besoin_publics, '')) = '' THEN
+        RAISE EXCEPTION 'Les champs obligatoires doivent être renseignés.';
+    END IF;
+
+    UPDATE public.mandat2027_propositions
+    SET intitule = left(trim(p_intitule), 120),
+        description = trim(p_description),
+        besoin_publics = trim(p_besoin_publics),
+        portee_communes = p_portee_communes,
+        communes_concernees = COALESCE(p_communes_concernees, '{}'),
+        cout_investissement = p_cout_investissement,
+        cout_fonctionnement = p_cout_fonctionnement,
+        financements = trim(coalesce(p_financements, '')),
+        acteurs_associer = COALESCE(p_acteurs_associer, '{}'),
+        acteurs_autres = trim(coalesce(p_acteurs_autres, '')),
+        echeance = p_echeance,
+        indicateurs = trim(coalesce(p_indicateurs, ''))
+    WHERE id = p_proposition_id
+      AND elu_id = p_elu_id
+      AND commune = trim(p_commune)
+      AND thematique = trim(p_thematique)
+      AND statut = 'active';
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Proposition introuvable ou vous n''êtes pas autorisé à la modifier.';
+    END IF;
+
+    UPDATE public.mandat2027_elus SET last_seen_at = now() WHERE id = p_elu_id;
+
+    RETURN jsonb_build_object('updated', true, 'id', p_proposition_id);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.mandat2027_delete_my_proposition(
+    p_commune text,
+    p_thematique text,
+    p_elu_id uuid,
+    p_proposition_id uuid
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_phase integer;
+BEGIN
+    v_phase := public.mandat2027_resolve_phase(trim(p_thematique));
+    IF v_phase <> 1 THEN
+        RAISE EXCEPTION 'La suppression n''est possible que pendant l''Étape 1 (Boîte à idées).';
+    END IF;
+
+    DELETE FROM public.mandat2027_propositions
+    WHERE id = p_proposition_id
+      AND elu_id = p_elu_id
+      AND commune = trim(p_commune)
+      AND thematique = trim(p_thematique)
+      AND statut = 'active';
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Proposition introuvable ou vous n''êtes pas autorisé à la supprimer.';
+    END IF;
+
+    UPDATE public.mandat2027_elus SET last_seen_at = now() WHERE id = p_elu_id;
+
+    RETURN jsonb_build_object('deleted', true, 'id', p_proposition_id);
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.mandat2027_update_my_proposition(text, text, uuid, uuid, text, text, text, text, text[], text, text, text, text[], text, text, text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.mandat2027_delete_my_proposition(text, text, uuid, uuid) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mandat2027_commission_create_or_merge_action(text, text, uuid, text, text, text, text, text[], text, text, text, text[], text, text, text, integer, uuid[]) TO anon, authenticated;
 
 REVOKE ALL ON FUNCTION public.mandat2027_admin_clear_test_data() FROM PUBLIC;

@@ -29,6 +29,7 @@ window.CCMVR_APP = (function () {
         detailProp: null,
         propDraft: resetDraftObject(),
         propStep: 1,
+        editingPropId: null,
         qrInstanceMain: null,
         qrInstanceModal: null
     };
@@ -394,47 +395,9 @@ window.CCMVR_APP = (function () {
         if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
-    // --- Étape 2 : Identification Élu ---
-    async function loadElusForCommune() {
+    // --- Étape 2 : Identification Élu (confidentielle, sans liste publique) ---
+    function loadElusForCommune() {
         document.getElementById('elu-commune-badge').textContent = state.commune;
-        const listWrap = document.getElementById('existing-elus-section');
-        const listEl = document.getElementById('existing-elus-list');
-        listEl.innerHTML = '<div class="text-sm text-slate-600 italic py-2">Chargement...</div>';
-        listWrap.classList.remove('hidden');
-
-        try {
-            const elus = await API.getElusCommune(state.commune);
-            if (!elus || elus.length === 0) {
-                listWrap.classList.add('hidden');
-            } else {
-                listEl.innerHTML = elus.map(e => `
-                    <button type="button" data-elu-id="${escapeHtml(e.id)}" data-elu-prenom="${escapeHtml(e.prenom)}" data-elu-nom="${escapeHtml(e.nom)}"
-                        class="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white hover:border-indigo-700 hover:bg-indigo-50/50 transition-all text-left group">
-                        <div class="flex items-center gap-3 min-w-0">
-                            <span class="w-9 h-9 rounded-full bg-indigo-900 text-white text-xs font-bold flex items-center justify-center shrink-0">
-                                ${escapeHtml((e.prenom[0] || '') + (e.nom[0] || '')).toUpperCase()}
-                            </span>
-                            <div class="truncate">
-                                <div class="font-semibold text-slate-800 truncate">${escapeHtml(e.prenom)} ${escapeHtml(e.nom)}</div>
-                                <div class="text-xs text-slate-600">Retrouver ma sauvegarde</div>
-                            </div>
-                        </div>
-                        <span class="text-xs font-semibold text-indigo-800 opacity-70 group-hover:opacity-100">Reprendre →</span>
-                    </button>
-                `).join('');
-                listEl.querySelectorAll('[data-elu-id]').forEach(btn => {
-                    btn.addEventListener('click', () => enterAsElu({
-                        id: btn.getAttribute('data-elu-id'),
-                        commune: state.commune,
-                        prenom: btn.getAttribute('data-elu-prenom'),
-                        nom: btn.getAttribute('data-elu-nom')
-                    }));
-                });
-            }
-        } catch (err) {
-            listWrap.classList.add('hidden');
-            showToast(err.message, 'error');
-        }
     }
 
     async function submitEluForm(e) {
@@ -800,9 +763,17 @@ window.CCMVR_APP = (function () {
                         <div class="font-bold text-slate-900">${escapeHtml(p.intitule)}</div>
                         <div class="text-xs text-slate-500 line-clamp-2 mt-0.5">${escapeHtml(p.description)}</div>
                     </div>
-                    <button type="button" data-p1-detail="${escapeHtml(p.id)}" class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 shrink-0">
-                        Relire la fiche
-                    </button>
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <button type="button" data-p1-detail="${escapeHtml(p.id)}" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50">
+                            Relire
+                        </button>
+                        <button type="button" data-p1-edit="${escapeHtml(p.id)}" class="px-3 py-2 rounded-xl bg-indigo-50 text-ccmvr_indigo hover:bg-indigo-100 text-xs font-bold">
+                            ✏️ Modifier
+                        </button>
+                        <button type="button" data-p1-delete="${escapeHtml(p.id)}" class="px-3 py-2 rounded-xl bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold">
+                            🗑️ Supprimer
+                        </button>
+                    </div>
                 </div>
             `).join('');
 
@@ -810,6 +781,27 @@ window.CCMVR_APP = (function () {
                 b.addEventListener('click', () => {
                     const prop = state.p1Mine.find(x => x.id === b.getAttribute('data-p1-detail'));
                     if (prop) openPropDetailModal(prop, 'p1_mine');
+                });
+            });
+            listEl.querySelectorAll('[data-p1-edit]').forEach(b => {
+                b.addEventListener('click', () => {
+                    const prop = state.p1Mine.find(x => x.id === b.getAttribute('data-p1-edit'));
+                    if (prop) openEditPropositionModal(prop);
+                });
+            });
+            listEl.querySelectorAll('[data-p1-delete]').forEach(b => {
+                b.addEventListener('click', async () => {
+                    const pid = b.getAttribute('data-p1-delete');
+                    const prop = state.p1Mine.find(x => x.id === pid);
+                    if (!prop) return;
+                    if (!confirm(`Supprimer votre proposition « ${prop.intitule} » ?`)) return;
+                    try {
+                        await API.deleteMyProposition(state.commune, state.currentTheme, state.elu.id, pid);
+                        showToast('Proposition supprimée.', 'info');
+                        await Promise.all([loadPhase1View(), refreshUserOverview()]);
+                    } catch (err) {
+                        showToast(err.message, 'error');
+                    }
                 });
             });
         }
@@ -1616,18 +1608,70 @@ window.CCMVR_APP = (function () {
         }
     }
 
-    // --- Modal Formulaire 3 étapes (Nouvelle proposition en Phase 1) ---
+    // --- Modal Formulaire 3 étapes (Nouvelle proposition ou Édition en Phase 1) ---
     async function openAddPropositionModal() {
         if (state.p1Mine.length >= CFG.MAX_PROPOSITIONS_PAR_ELU) {
             showToast('Vous avez atteint le maximum de 3 propositions sur cette thématique.', 'warning');
             return;
         }
+        state.editingPropId = null;
+        document.getElementById('prop-modal-title').textContent = 'Proposer une action';
+        document.getElementById('btn-prop-submit').textContent = 'Déposer l’idée ✓';
         const theme = CFG.getThemeById(state.currentTheme);
         document.getElementById('prop-modal-theme-label').textContent = `${theme.icon} ${theme.label}`;
         resetPropModalFields();
         restoreFormDraftIfPresent();
         renderPropFormControls();
         showPropStep(state.propStep);
+        document.getElementById('prop-modal').classList.add('active');
+    }
+
+    function openEditPropositionModal(prop) {
+        state.editingPropId = prop.id;
+        const theme = CFG.getThemeById(state.currentTheme);
+        document.getElementById('prop-modal-theme-label').textContent = `${theme.icon} ${theme.label}`;
+        document.getElementById('prop-modal-title').textContent = 'Modifier ma proposition';
+        document.getElementById('btn-prop-submit').textContent = 'Enregistrer les modifications ✓';
+        resetPropModalFields();
+        document.getElementById('prop-draft-banner').classList.add('hidden');
+
+        document.getElementById('prop-intitule').value = prop.intitule || '';
+        document.getElementById('prop-intitule-count').textContent = `${(prop.intitule || '').length}/80`;
+        document.getElementById('prop-description').value = prop.description || '';
+
+        const parsed = CFG.parseBesoinPublics(prop.besoin_publics);
+        const pubSel = document.getElementById('prop-public-select');
+        const besSel = document.getElementById('prop-besoin-select');
+        if (CFG.PUBLICS_CIBLES.includes(parsed.publicCible)) {
+            pubSel.value = parsed.publicCible;
+            document.getElementById('prop-public-autre').classList.add('hidden');
+        } else {
+            pubSel.value = 'Autre (préciser)';
+            document.getElementById('prop-public-autre').value = parsed.publicCible;
+            document.getElementById('prop-public-autre').classList.remove('hidden');
+        }
+        if (CFG.BESOINS_TYPES.includes(parsed.typeBesoin)) {
+            besSel.value = parsed.typeBesoin;
+            document.getElementById('prop-besoin-autre').classList.add('hidden');
+        } else {
+            besSel.value = 'Autre (préciser)';
+            document.getElementById('prop-besoin-autre').value = parsed.typeBesoin;
+            document.getElementById('prop-besoin-autre').classList.remove('hidden');
+        }
+        document.getElementById('prop-besoin-precision').value = parsed.precision || '';
+
+        state.propDraft.portee_communes = prop.portee_communes || 'notre_commune';
+        state.propDraft.communes_concernees = Array.isArray(prop.communes_concernees) ? [...prop.communes_concernees] : [];
+        state.propDraft.cout_investissement = prop.cout_investissement || '';
+        state.propDraft.cout_fonctionnement = prop.cout_fonctionnement || '';
+        document.getElementById('prop-financements').value = prop.financements || '';
+        state.propDraft.acteurs_associer = Array.isArray(prop.acteurs_associer) ? [...prop.acteurs_associer] : [];
+        document.getElementById('prop-acteurs-autres').value = prop.acteurs_autres || '';
+        state.propDraft.echeance = prop.echeance || '';
+        document.getElementById('prop-indicateurs').value = prop.indicateurs || '';
+
+        renderPropFormControls();
+        showPropStep(1);
         document.getElementById('prop-modal').classList.add('active');
     }
 
@@ -1786,7 +1830,7 @@ window.CCMVR_APP = (function () {
             else if (state.propDraft.portee_communes === 'plusieurs_communes') communesList = state.propDraft.communes_concernees;
             else communesList = [...CFG.COMMUNES];
 
-            await API.addProposition({
+            const payload = {
                 commune: state.commune,
                 thematique: state.currentTheme,
                 elu_id: state.elu.id,
@@ -1802,13 +1846,22 @@ window.CCMVR_APP = (function () {
                 acteurs_autres: state.propDraft.acteurs_autres,
                 echeance: state.propDraft.echeance,
                 indicateurs: state.propDraft.indicateurs
-            });
-            document.getElementById('prop-modal').classList.remove('active');
-            clearFormDraftLocal();
-            if (typeof window.confetti === 'function') {
-                window.confetti({ particleCount: 70, spread: 65, origin: { y: 0.65 } });
+            };
+
+            if (state.editingPropId) {
+                await API.updateMyProposition({ ...payload, proposition_id: state.editingPropId });
+                state.editingPropId = null;
+                document.getElementById('prop-modal').classList.remove('active');
+                showToast('Proposition mise à jour !', 'success');
+            } else {
+                await API.addProposition(payload);
+                document.getElementById('prop-modal').classList.remove('active');
+                clearFormDraftLocal();
+                if (typeof window.confetti === 'function') {
+                    window.confetti({ particleCount: 70, spread: 65, origin: { y: 0.65 } });
+                }
+                showToast('Proposition déposée dans votre boîte à idées !', 'success');
             }
-            showToast('Proposition déposée dans la boîte à idées du territoire !', 'success');
             await Promise.all([loadPhase1View(), refreshUserOverview()]);
         } catch (err) {
             showToast(err.message, 'error');
@@ -1956,6 +2009,11 @@ window.CCMVR_APP = (function () {
             toggleProjectorFullscreen('p2-workspace', 'btn-p2-fullscreen', '🖥️ Plein écran');
         });
         document.getElementById('btn-p2-create-action').addEventListener('click', () => openAnimateurActionModal(2, []));
+        document.getElementById('btn-p2-sort-votes').addEventListener('click', () => {
+            state.catalogItems = [...state.catalogItems].sort((a, b) => Number(b.voix_commune_assemblee || 0) - Number(a.voix_commune_assemblee || 0));
+            renderPhase2View();
+            showToast('Idées classées par nombre de voix (décroissant).', 'info');
+        });
         document.getElementById('btn-p2-clear-merge').addEventListener('click', () => {
             state.p2MergeSelection.clear();
             renderPhase2View();
@@ -2006,6 +2064,16 @@ window.CCMVR_APP = (function () {
             toggleProjectorFullscreen('p3-workspace', 'btn-p3-fullscreen', '🖥️ Plein écran');
         });
         document.getElementById('btn-p3-create-action').addEventListener('click', () => openAnimateurActionModal(3, []));
+        document.getElementById('btn-p3-sort-votes').addEventListener('click', () => {
+            const getPour = p => Number(p.voix_pour_manuel !== null && p.voix_pour_manuel !== undefined ? p.voix_pour_manuel : (p.smart_pour || 0));
+            state.commissionData.items = [...(state.commissionData.items || [])].sort((a, b) => {
+                if (Boolean(a.retenue_top3) !== Boolean(b.retenue_top3)) return a.retenue_top3 ? -1 : 1;
+                if (a.retenue_top3 && b.retenue_top3) return Number(a.rang_commission || 99) - Number(b.rang_commission || 99);
+                return getPour(b) - getPour(a) || Number(b.communes_count || 0) - Number(a.communes_count || 0);
+            });
+            renderPhase3View();
+            showToast('Actions classées par nombre de voix Pour (Top 3 conservé en tête).', 'info');
+        });
         document.getElementById('btn-p3-clear-merge').addEventListener('click', () => {
             state.p3MergeSelection.clear();
             renderPhase3View();

@@ -98,6 +98,36 @@ window.CCMVR_API = (function () {
         });
     }
 
+    async function updateMyProposition(payload) {
+        return await callRpc('mandat2027_update_my_proposition', {
+            p_commune: payload.commune,
+            p_thematique: payload.thematique,
+            p_elu_id: payload.elu_id,
+            p_proposition_id: payload.proposition_id,
+            p_intitule: payload.intitule,
+            p_description: payload.description,
+            p_besoin_publics: payload.besoin_publics,
+            p_portee_communes: payload.portee_communes,
+            p_communes_concernees: payload.communes_concernees || [],
+            p_cout_investissement: payload.cout_investissement,
+            p_cout_fonctionnement: payload.cout_fonctionnement,
+            p_financements: payload.financements || '',
+            p_acteurs_associer: payload.acteurs_associer || [],
+            p_acteurs_autres: payload.acteurs_autres || '',
+            p_echeance: payload.echeance,
+            p_indicateurs: payload.indicateurs || ''
+        });
+    }
+
+    async function deleteMyProposition(commune, thematique, eluId, propositionId) {
+        return await callRpc('mandat2027_delete_my_proposition', {
+            p_commune: commune,
+            p_thematique: thematique,
+            p_elu_id: eluId,
+            p_proposition_id: propositionId
+        });
+    }
+
     async function verifyCommuneCode(commune, code) {
         return await callRpc('mandat2027_verify_commune_code', {
             p_commune: commune,
@@ -396,6 +426,8 @@ window.CCMVR_API = (function () {
         getTerritoryCatalog,
         toggleSoutienP1,
         addProposition,
+        updateMyProposition,
+        deleteMyProposition,
         verifyCommuneCode,
         getCommunePhase2Catalog,
         setCommuneVote,
