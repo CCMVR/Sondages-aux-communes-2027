@@ -463,14 +463,28 @@ h1, h2, h3, h4, .font-display {
 
 .matrix-cell:hover { transform: scale(1.08); box-shadow: 0 4px 10px rgba(66, 57, 107, 0.25); }
 
-/* Mode Plein Écran Vidéoprojecteur en Séance Commission */
+/* Mode Plein Écran Vidéoprojecteur (Étapes 2, 3 et Console Commission) */
 .projector-fullscreen {
     position: fixed !important;
     inset: 0 !important;
-    z-index: 150 !important;
+    z-index: 70 !important;
     background: #f8fafc !important;
     overflow-y: auto !important;
     padding: 1.5rem 2.5rem !important;
+}
+
+body.has-projector-fullscreen {
+    overflow: hidden;
+}
+
+body.has-projector-fullscreen .glass-card {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    overflow: visible !important;
+}
+
+body.has-projector-fullscreen .step.active {
+    transform: none !important;
 }
 
 ::-webkit-scrollbar { width: 7px; height: 7px; }

@@ -76,8 +76,35 @@ window.CCMVR_APP = (function () {
         }
     }
 
+    function exitAllProjectorFullscreen() {
+        document.body.classList.remove('has-projector-fullscreen');
+        const configs = [
+            { elId: 'p2-workspace', btnId: 'btn-p2-fullscreen', label: '🖥️ Plein écran' },
+            { elId: 'p3-workspace', btnId: 'btn-p3-fullscreen', label: '🖥️ Plein écran' },
+            { elId: 'adm-comm-panel-wrap', btnId: 'btn-comm-fullscreen', label: '🖥️ Plein écran vidéoprojecteur' }
+        ];
+        configs.forEach(c => {
+            const el = document.getElementById(c.elId);
+            if (el) el.classList.remove('projector-fullscreen');
+            const btn = document.getElementById(c.btnId);
+            if (btn) btn.textContent = c.label;
+        });
+    }
+
+    function toggleProjectorFullscreen(elId, btnId, defaultLabel = '🖥️ Plein écran') {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        const active = el.classList.toggle('projector-fullscreen');
+        document.body.classList.toggle('has-projector-fullscreen', active);
+        const btn = document.getElementById(btnId);
+        if (btn) btn.textContent = active ? '✕ Quitter plein écran' : defaultLabel;
+    }
+
     function goToStep(stepId) {
-        if (stepId !== 'step-theme-hub') stopCommissionPolling();
+        if (stepId !== 'step-theme-hub') {
+            stopCommissionPolling();
+            exitAllProjectorFullscreen();
+        }
         document.querySelectorAll('.step').forEach(el => {
             if (el.id !== stepId) {
                 el.classList.remove('active');
@@ -1094,8 +1121,38 @@ window.CCMVR_APP = (function () {
             : `<div><div class="text-xs font-extrabold text-slate-600 uppercase tracking-wider">Atelier Commission EPCI</div><div class="text-sm text-slate-700">Seules les actions retenues dans le Top 3 d’au moins une commune (+ actions créées en commission) sont affichées ici.</div></div>`;
 
         const items = state.commissionData.items || [];
-        const top3Count = items.filter(x => x.retenue_top3).length;
+        const top3Items = items
+            .filter(x => x.retenue_top3)
+            .sort((a, b) => (Number(a.rang_commission || 99) - Number(b.rang_commission || 99)));
+        const top3Count = top3Items.length;
         document.getElementById('p3-top3-count').textContent = `${top3Count} / 3`;
+        document.getElementById('p3-top3-box-count').textContent = `${top3Count} / 3`;
+
+        const top3ListEl = document.getElementById('p3-top3-list');
+        if (top3Items.length === 0) {
+            top3ListEl.innerHTML = '<div class="text-xs text-slate-600 italic py-2">Aucune action sélectionnée dans le Top 3 pour le moment. Cliquez sur « ☆ Retenir Top 3 » sur les actions ci-dessous.</div>';
+        } else {
+            top3ListEl.innerHTML = top3Items.map((p, idx) => {
+                const pour = p.voix_pour_manuel !== null && p.voix_pour_manuel !== undefined ? p.voix_pour_manuel : p.smart_pour;
+                const contre = p.voix_contre_manuel !== null && p.voix_contre_manuel !== undefined ? p.voix_contre_manuel : p.smart_contre;
+                return `
+                    <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-white border border-amber-300 shadow-sm">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="w-7 h-7 rounded-full bg-ccmvr_orange text-white text-xs font-extrabold flex items-center justify-center shrink-0">#${idx + 1}</span>
+                            <div class="min-w-0">
+                                <div class="font-bold text-sm text-slate-900 truncate">${escapeHtml(p.intitule)}</div>
+                                <div class="text-xs text-slate-500">${p.communes_count} commune(s) · 👍 ${pour} / 👎 ${contre}${p.decision ? ` · ${escapeHtml(p.decision)}` : ''}</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            ${idx > 0 ? `<button type="button" data-p3-up="${idx}" class="px-2 py-1 rounded bg-slate-50 border border-slate-200 text-xs font-bold" title="Monter">↑</button>` : ''}
+                            ${idx < top3Items.length - 1 ? `<button type="button" data-p3-down="${idx}" class="px-2 py-1 rounded bg-slate-50 border border-slate-200 text-xs font-bold" title="Descendre">↓</button>` : ''}
+                            <button type="button" data-p3-remove-top3="${escapeHtml(p.id)}" class="px-2 py-1 rounded bg-rose-100 text-rose-700 text-xs font-bold" title="Retirer du Top 3">✕</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
 
         const mergeBar = document.getElementById('p3-merge-bar');
         mergeBar.classList.toggle('hidden', state.p3MergeSelection.size < 2);
@@ -1113,6 +1170,7 @@ window.CCMVR_APP = (function () {
             const abst = p.voix_abstention_manuel !== null && p.voix_abstention_manuel !== undefined ? p.voix_abstention_manuel : p.smart_abstention;
             const totalV = Math.max(1, Number(pour || 0) + Number(contre || 0) + Number(abst || 0));
             const checkedMerge = state.p3MergeSelection.has(p.id);
+            const top3OrderIdx = p.retenue_top3 ? top3Items.findIndex(x => x.id === p.id) + 1 : null;
 
             return `
                 <div class="p-4 sm:p-5 rounded-2xl bg-white border-2 ${p.retenue_top3 ? 'border-amber-400 shadow-md' : 'border-slate-200'} space-y-3">
@@ -1125,7 +1183,7 @@ window.CCMVR_APP = (function () {
                                 <div class="flex flex-wrap items-center gap-1.5 mb-1">
                                     <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-indigo-900 text-white">#${idx + 1} · ${p.communes_count} commune(s)/14</span>
                                     ${Number(p.origine_phase) === 3 ? '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-900">Créée en commission</span>' : ''}
-                                    ${p.retenue_top3 ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-400 text-slate-900">⭐ Top 3 Commission</span>' : ''}
+                                    ${p.retenue_top3 ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-400 text-slate-900">⭐ Top #${top3OrderIdx || ''} Commission</span>` : ''}
                                     ${p.decision ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">${escapeHtml(p.decision)}</span>` : ''}
                                 </div>
                                 <h4 class="font-extrabold text-base text-slate-900">${escapeHtml(p.intitule)}</h4>
@@ -1275,6 +1333,31 @@ window.CCMVR_APP = (function () {
             const pid = btn.getAttribute('data-p3-save');
             const cur = items.find(x => x.id === pid);
             saveP3Arb(pid, Boolean(cur && cur.retenue_top3));
+        }));
+
+        const reorderTop3 = async (orderedIds) => {
+            const code = state.commissionCodeByTheme[state.currentTheme] || '';
+            try {
+                await API.commissionReorderTop3(state.currentTheme, code, orderedIds);
+                await loadPhase3View(true);
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        };
+        top3ListEl.querySelectorAll('[data-p3-up]').forEach(btn => btn.addEventListener('click', () => {
+            const i = Number(btn.getAttribute('data-p3-up'));
+            const ids = top3Items.map(x => x.id);
+            [ids[i - 1], ids[i]] = [ids[i], ids[i - 1]];
+            reorderTop3(ids);
+        }));
+        top3ListEl.querySelectorAll('[data-p3-down]').forEach(btn => btn.addEventListener('click', () => {
+            const i = Number(btn.getAttribute('data-p3-down'));
+            const ids = top3Items.map(x => x.id);
+            [ids[i + 1], ids[i]] = [ids[i], ids[i + 1]];
+            reorderTop3(ids);
+        }));
+        top3ListEl.querySelectorAll('[data-p3-remove-top3]').forEach(btn => btn.addEventListener('click', () => {
+            saveP3Arb(btn.getAttribute('data-p3-remove-top3'), false);
         }));
 
         listEl.querySelectorAll('[data-cast-vote]').forEach(btn => {
@@ -1864,12 +1947,13 @@ window.CCMVR_APP = (function () {
             }
         });
         document.getElementById('btn-p2-lock').addEventListener('click', () => {
+            exitAllProjectorFullscreen();
             delete state.communeCodeByCommune[state.commune];
             state.p2MergeSelection.clear();
             loadPhase2View();
         });
         document.getElementById('btn-p2-fullscreen').addEventListener('click', () => {
-            document.getElementById('p2-workspace').classList.toggle('projector-fullscreen');
+            toggleProjectorFullscreen('p2-workspace', 'btn-p2-fullscreen', '🖥️ Plein écran');
         });
         document.getElementById('btn-p2-create-action').addEventListener('click', () => openAnimateurActionModal(2, []));
         document.getElementById('btn-p2-clear-merge').addEventListener('click', () => {
@@ -1913,12 +1997,13 @@ window.CCMVR_APP = (function () {
             }
         });
         document.getElementById('btn-p3-lock').addEventListener('click', () => {
+            exitAllProjectorFullscreen();
             delete state.commissionCodeByTheme[state.currentTheme];
             state.p3MergeSelection.clear();
             loadPhase3View(false);
         });
         document.getElementById('btn-p3-fullscreen').addEventListener('click', () => {
-            document.getElementById('p3-workspace').classList.toggle('projector-fullscreen');
+            toggleProjectorFullscreen('p3-workspace', 'btn-p3-fullscreen', '🖥️ Plein écran');
         });
         document.getElementById('btn-p3-create-action').addEventListener('click', () => openAnimateurActionModal(3, []));
         document.getElementById('btn-p3-clear-merge').addEventListener('click', () => {
@@ -1997,16 +2082,7 @@ window.CCMVR_APP = (function () {
                     return;
                 }
             }
-            ['p2-workspace', 'p3-workspace'].forEach(wsId => {
-                const ws = document.getElementById(wsId);
-                if (ws && ws.classList.contains('projector-fullscreen')) ws.classList.remove('projector-fullscreen');
-            });
-            const projectorWrap = document.getElementById('adm-comm-panel-wrap');
-            if (projectorWrap && projectorWrap.classList.contains('projector-fullscreen')) {
-                projectorWrap.classList.remove('projector-fullscreen');
-                const fsBtn = document.getElementById('btn-comm-fullscreen');
-                if (fsBtn) fsBtn.textContent = '🖥️ Plein écran vidéoprojecteur';
-            }
+            exitAllProjectorFullscreen();
         });
     }
 

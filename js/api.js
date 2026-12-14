@@ -198,6 +198,14 @@ window.CCMVR_API = (function () {
         });
     }
 
+    async function commissionReorderTop3(thematique, code, orderedIds) {
+        return await callRpc('mandat2027_commission_reorder_top3', {
+            p_thematique: thematique,
+            p_code: code || '',
+            p_ordered_ids: orderedIds || []
+        });
+    }
+
     async function commissionCreateOrMergeAction(payload) {
         return await callRpc('mandat2027_commission_create_or_merge_action', {
             p_thematique: payload.thematique,
@@ -397,6 +405,7 @@ window.CCMVR_API = (function () {
         getCommissionSession,
         castCommissionVote,
         commissionSaveArbitrage,
+        commissionReorderTop3,
         commissionCreateOrMergeAction,
         getMySummary,
         signInAdmin,

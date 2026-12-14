@@ -268,7 +268,7 @@
                             <p class="text-xs text-slate-600 mt-1">Saisissez le code d’accès communal fourni à l’animateur pour consulter uniquement les propositions de votre commune (anonymisées), saisir les votes à main levée et arrêter le Top 3.</p>
                         </div>
                         <form id="p2-code-form" class="space-y-3 text-left">
-                            <input type="text" id="p2-code-input" required autocomplete="off" placeholder="Code confidentiel communal"
+                            <input type="password" id="p2-code-input" required autocomplete="off" placeholder="Code confidentiel communal"
                                 class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-ccmvr_indigo focus:outline-none text-center font-extrabold uppercase tracking-wider text-base">
                             <button type="submit" id="p2-code-submit" class="btn-ccmvr w-full py-3 rounded-xl font-bold text-sm">Accéder à l’atelier communal →</button>
                         </form>
@@ -349,7 +349,7 @@
                             <p class="text-xs text-slate-600 mt-1">Saisissez le code d’accès de cette commission pour consulter uniquement les Top 3 remontés par les communes sur cette thématique, animer le vote et arrêter le Top 3 communautaire.</p>
                         </div>
                         <form id="p3-code-form" class="space-y-3 text-left">
-                            <input type="text" id="p3-code-input" required autocomplete="off" placeholder="Code confidentiel de la commission"
+                            <input type="password" id="p3-code-input" required autocomplete="off" placeholder="Code confidentiel de la commission"
                                 class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-ccmvr_indigo focus:outline-none text-center font-extrabold uppercase tracking-wider text-base">
                             <button type="submit" id="p3-code-submit" class="btn-ccmvr w-full py-3 rounded-xl font-bold text-sm">Accéder à la commission →</button>
                         </form>
@@ -379,6 +379,13 @@
                         </div>
 
                         <div id="p3-live-banner"></div>
+                        <div id="p3-top3-box" class="p-4 sm:p-5 rounded-2xl bg-amber-50/80 border border-amber-200 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-extrabold uppercase tracking-wider text-amber-900">⭐ Top 3 retenu par la commission (ordre de priorité)</span>
+                                <span id="p3-top3-box-count" class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-900 text-xs font-extrabold">0 / 3</span>
+                            </div>
+                            <div id="p3-top3-list" class="space-y-2"></div>
+                        </div>
                         <div id="p3-items-list" class="space-y-3"></div>
                     </div>
                 </div>

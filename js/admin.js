@@ -1731,7 +1731,10 @@ window.CCMVR_ADMIN = (function () {
         });
         document.getElementById('btn-comm-fullscreen').addEventListener('click', () => {
             const wrap = document.getElementById('adm-comm-panel-wrap');
-            wrap.classList.toggle('projector-fullscreen');
+            const btn = document.getElementById('btn-comm-fullscreen');
+            const active = wrap.classList.toggle('projector-fullscreen');
+            document.body.classList.toggle('has-projector-fullscreen', active);
+            if (btn) btn.textContent = active ? '✕ Quitter plein écran' : '🖥️ Plein écran vidéoprojecteur';
         });
         document.getElementById('btn-comm-print-top3').addEventListener('click', printCommissionDossierTop3);
 

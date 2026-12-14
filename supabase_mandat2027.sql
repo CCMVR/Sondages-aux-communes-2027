@@ -1729,7 +1729,7 @@ BEGIN
               EXISTS (SELECT 1 FROM public.mandat2027_paniers_communes b WHERE b.proposition_id = p.id)
               OR p.origine_phase = 3
           )
-        ORDER BY COALESCE(a.retenue_top3, false) DESC, communes_count DESC, rang1_count DESC, COALESCE(a.voix_pour_manuel, 0) DESC, p.created_at ASC
+        ORDER BY COALESCE(a.retenue_top3, false) DESC, COALESCE(a.rang_commission, 99) ASC, communes_count DESC, rang1_count DESC, COALESCE(a.voix_pour_manuel, 0) DESC, p.created_at ASC
     ) t;
 
     RETURN jsonb_build_object(
@@ -1828,6 +1828,8 @@ AS $$
 DECLARE
     v_theme text := trim(coalesce(p_thematique, ''));
     v_top3_count integer;
+    v_existing_rang integer;
+    v_next_rang integer;
 BEGIN
     IF public.mandat2027_resolve_phase(v_theme) <> 3 THEN
         RAISE EXCEPTION 'La séance de commission EPCI (Étape 3) n''est pas ouverte pour cette thématique.';
@@ -1849,16 +1851,31 @@ BEGIN
         IF v_top3_count >= 3 THEN
             RAISE EXCEPTION '3 actions sont déjà retenues dans le Top 3 de cette commission.';
         END IF;
+
+        SELECT rang_commission INTO v_existing_rang
+        FROM public.mandat2027_arbitrages_commission
+        WHERE proposition_id = p_proposition_id AND retenue_top3 = true;
+
+        IF v_existing_rang IS NOT NULL THEN
+            v_next_rang := v_existing_rang;
+        ELSE
+            SELECT COALESCE(MAX(rang_commission), 0) + 1 INTO v_next_rang
+            FROM public.mandat2027_arbitrages_commission
+            WHERE thematique = v_theme AND retenue_top3 = true AND proposition_id <> p_proposition_id;
+            IF v_next_rang > 3 THEN v_next_rang := v_top3_count + 1; END IF;
+        END IF;
+    ELSE
+        v_next_rang := NULL;
     END IF;
 
     INSERT INTO public.mandat2027_arbitrages_commission (
         proposition_id, thematique, voix_pour_manuel, voix_contre_manuel, voix_abstention_manuel,
-        retenue_top3, est_competence, enjeux_servis, coherent_financier, decision,
+        retenue_top3, rang_commission, est_competence, enjeux_servis, coherent_financier, decision,
         indicateurs_valides, commentaire, updated_at
     )
     VALUES (
         p_proposition_id, v_theme, p_voix_pour, p_voix_contre, p_voix_abstention,
-        COALESCE(p_retenue_top3, false), COALESCE(p_est_competence, ''), COALESCE(p_enjeux_servis, '{}'),
+        COALESCE(p_retenue_top3, false), v_next_rang, COALESCE(p_est_competence, ''), COALESCE(p_enjeux_servis, '{}'),
         COALESCE(p_coherent_financier, ''), COALESCE(p_decision, ''),
         COALESCE(p_indicateurs_valides, ''), COALESCE(p_commentaire, ''), now()
     )
@@ -1868,6 +1885,7 @@ BEGIN
         voix_contre_manuel = EXCLUDED.voix_contre_manuel,
         voix_abstention_manuel = EXCLUDED.voix_abstention_manuel,
         retenue_top3 = EXCLUDED.retenue_top3,
+        rang_commission = EXCLUDED.rang_commission,
         est_competence = EXCLUDED.est_competence,
         enjeux_servis = EXCLUDED.enjeux_servis,
         coherent_financier = EXCLUDED.coherent_financier,
@@ -1876,7 +1894,44 @@ BEGIN
         commentaire = EXCLUDED.commentaire,
         updated_at = now();
 
-    RETURN jsonb_build_object('proposition_id', p_proposition_id, 'retenue_top3', COALESCE(p_retenue_top3, false));
+    RETURN jsonb_build_object('proposition_id', p_proposition_id, 'retenue_top3', COALESCE(p_retenue_top3, false), 'rang_commission', v_next_rang);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.mandat2027_commission_reorder_top3(
+    p_thematique text,
+    p_code text,
+    p_ordered_ids uuid[]
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_theme text := trim(coalesce(p_thematique, ''));
+    v_ids uuid[] := COALESCE(p_ordered_ids, '{}');
+    v_pid uuid;
+    v_idx integer := 0;
+BEGIN
+    IF public.mandat2027_resolve_phase(v_theme) <> 3 THEN
+        RAISE EXCEPTION 'La séance de commission EPCI (Étape 3) n''est pas ouverte pour cette thématique.';
+    END IF;
+    IF NOT public.mandat2027_verify_commission_code(v_theme, p_code) THEN
+        RAISE EXCEPTION 'Code d''accès de commission invalide.';
+    END IF;
+    IF cardinality(v_ids) > 3 THEN
+        RAISE EXCEPTION 'Le Top 3 est limité à 3 actions.';
+    END IF;
+
+    FOREACH v_pid IN ARRAY v_ids LOOP
+        v_idx := v_idx + 1;
+        UPDATE public.mandat2027_arbitrages_commission
+        SET rang_commission = v_idx, updated_at = now()
+        WHERE proposition_id = v_pid AND thematique = v_theme AND retenue_top3 = true;
+    END LOOP;
+
+    RETURN jsonb_build_object('reordered', v_idx);
 END;
 $$;
 
@@ -2326,7 +2381,10 @@ BEGIN
             FOR p_idx IN 1..v_num_props LOOP
                 v_elu_id := v_elu_ids[((p_idx - 1) % array_length(v_elu_ids, 1)) + 1];
                 v_intitule := v_catalog[((t_idx - 1) * 9) + p_idx] || ' (' || v_commune || ')';
-                v_voix := GREATEST(1, LEAST(v_elu_target, ROUND(v_elu_target * (0.85 - (p_idx - 1) * 0.08))::integer + ((c_idx + p_idx) % 3)));
+                v_voix := CASE
+                    WHEN v_commune = 'Monistrol-sur-Loire' AND v_theme = 'economie' THEN 0
+                    ELSE GREATEST(1, LEAST(v_elu_target, ROUND(v_elu_target * (0.85 - (p_idx - 1) * 0.08))::integer + ((c_idx + p_idx) % 3)))
+                END;
 
                 INSERT INTO public.mandat2027_propositions (
                     commune, thematique, elu_id, auteur_nom, intitule, description, besoin_publics,
@@ -2354,11 +2412,14 @@ BEGIN
         END LOOP;
     END LOOP;
 
-    -- Étape 2 : Paniers communaux (Top 3 parmi les idées de chaque commune) pour 11 communes (3 laissées en attente)
+    -- Étape 2 : Paniers communaux (Top 3) pour 11 communes, en laissant Monistrol-sur-Loire / Économie vierge pour démonstration
     FOR c_idx IN 1..11 LOOP
         v_commune := v_communes[c_idx];
         FOR t_idx IN 1..12 LOOP
             v_theme := v_themes[t_idx];
+            IF v_commune = 'Monistrol-sur-Loire' AND v_theme = 'economie' THEN
+                CONTINUE;
+            END IF;
             v_rang := 0;
             FOR v_pick IN
                 SELECT id FROM public.mandat2027_propositions
@@ -2375,8 +2436,8 @@ BEGIN
         END LOOP;
     END LOOP;
 
-    -- Étape 3 : Arbitrages Commission EPCI sur les 6 premières thématiques
-    FOR t_idx IN 1..6 LOOP
+    -- Étape 3 : Arbitrages Commission EPCI sur les 5 premières thématiques (Économie laissée vierge de votes en Étape 3)
+    FOR t_idx IN 1..5 LOOP
         v_theme := v_themes[t_idx];
         v_top3 := 0;
         FOR v_pick IN
@@ -2390,12 +2451,13 @@ BEGIN
             v_top3 := v_top3 + 1;
             INSERT INTO public.mandat2027_arbitrages_commission (
                 proposition_id, thematique, voix_pour_manuel, voix_contre_manuel, voix_abstention_manuel,
-                retenue_top3, est_competence, enjeux_servis, coherent_financier, decision,
+                retenue_top3, rang_commission, est_competence, enjeux_servis, coherent_financier, decision,
                 indicateurs_valides, commentaire, is_test
             ) VALUES (
                 v_pick.id, v_theme,
                 16 - v_top3, 1 + (v_top3 % 2), 2,
                 (v_top3 <= 3),
+                CASE WHEN v_top3 <= 3 THEN v_top3 ELSE NULL END,
                 'Oui',
                 ARRAY['Ambition', 'Exigence'],
                 CASE WHEN v_top3 <= 2 THEN 'Oui' ELSE 'À redimensionner' END,
@@ -2426,6 +2488,7 @@ GRANT EXECUTE ON FUNCTION public.mandat2027_verify_commission_code(text, text) T
 GRANT EXECUTE ON FUNCTION public.mandat2027_get_commission_session(text, uuid, text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mandat2027_cast_commission_vote(uuid, uuid, text, text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mandat2027_commission_save_arbitrage(text, text, uuid, integer, integer, integer, boolean, text, text[], text, text, text, text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.mandat2027_commission_reorder_top3(text, text, uuid[]) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mandat2027_commission_create_or_merge_action(text, text, uuid, text, text, text, text, text[], text, text, text, text[], text, text, text, integer, uuid[]) TO anon, authenticated;
 
 REVOKE ALL ON FUNCTION public.mandat2027_admin_clear_test_data() FROM PUBLIC;
