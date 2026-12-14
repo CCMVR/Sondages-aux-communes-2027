@@ -2054,13 +2054,13 @@ BEGIN
         RAISE EXCEPTION 'Confirmation invalide : tapez exactement REINITIALISER.';
     END IF;
 
-    DELETE FROM public.mandat2027_arbitrages_commission;
-    DELETE FROM public.mandat2027_votes_commission;
-    DELETE FROM public.mandat2027_paniers_communes;
-    DELETE FROM public.mandat2027_soutiens_p1;
-    DELETE FROM public.mandat2027_votes;
-    DELETE FROM public.mandat2027_propositions;
-    DELETE FROM public.mandat2027_elus;
+    DELETE FROM public.mandat2027_arbitrages_commission WHERE true;
+    DELETE FROM public.mandat2027_votes_commission WHERE true;
+    DELETE FROM public.mandat2027_paniers_communes WHERE true;
+    DELETE FROM public.mandat2027_soutiens_p1 WHERE true;
+    DELETE FROM public.mandat2027_votes WHERE true;
+    DELETE FROM public.mandat2027_propositions WHERE true;
+    DELETE FROM public.mandat2027_elus WHERE true;
 
     UPDATE public.mandat2027_config
     SET mode_pilotage = 'manuel',
