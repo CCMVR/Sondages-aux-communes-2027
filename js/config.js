@@ -35,29 +35,92 @@ window.CCMVR_CONFIG = (function () {
         { id: 'logement_pvd', label: 'Logement-PVD', shortLabel: 'Logement-PVD', icon: '🏘️', color: '#db2777' }
     ];
 
+    const PRIMARY_ADMIN_EMAIL = 'admin@ccmvr.fr';
+
     const PHASES_META = {
         1: {
             num: 1,
             short: 'Étape 1',
+            deadline: 'Jusqu’au 31/01',
             title: 'Boîte à idées individuelle',
-            desc: 'Chaque élu dépose de 0 à 3 propositions par thématique (à l’aveugle, avec aperçu anti-doublon optionnel).',
+            desc: 'Chaque élu dépose de 0 à 3 idées par thématique de son côté, en toute confidentialité.',
             badgeClass: 'bg-indigo-100 text-indigo-900 border-indigo-200'
         },
         2: {
             num: 2,
             short: 'Étape 2',
-            title: 'Consolidation en assemblée communale',
-            desc: 'Chaque commune choisit son panier de 3 idées par thématique dans le catalogue unique du territoire.',
+            deadline: 'Jusqu’au 31/03',
+            title: 'Sélection en conseil municipal',
+            desc: 'Chaque commune examine uniquement ses propres idées (anonymisées), vote à main levée et arrête son Top 3 par catégorie.',
             badgeClass: 'bg-amber-100 text-amber-900 border-amber-200'
         },
         3: {
             num: 3,
             short: 'Étape 3',
+            deadline: 'Commissions EPCI',
             title: 'Arbitrage en commission EPCI',
-            desc: 'Classement par soutiens communaux, vote en séance de commission et passage dans la grille d’analyse.',
+            desc: 'Chaque commission étudie uniquement les Top 3 remontés par les communes sur sa thématique pour élire son Top 3 communautaire.',
             badgeClass: 'bg-emerald-100 text-emerald-900 border-emerald-200'
         }
     };
+
+    const DISPOSITIF_ETAPES = [
+        {
+            num: 1,
+            icon: '💡',
+            title: 'Boîte à idées individuelle',
+            period: 'Jusqu’au 31 janvier',
+            actor: 'Chaque élu, de son côté',
+            desc: 'Vous répondez au questionnaire individuellement (0 à 3 idées par thématique), sans voir les contributions des autres élus.',
+            colorClass: 'border-indigo-200 bg-indigo-50/60',
+            badgeClass: 'bg-ccmvr_indigo text-white',
+            pillClass: 'bg-indigo-100 text-indigo-900'
+        },
+        {
+            num: 2,
+            icon: '🏛️',
+            title: 'Sélection en conseil municipal',
+            period: 'Jusqu’au 31 mars',
+            actor: 'Les élus de chaque commune',
+            desc: 'Vous vous réunissez en conseil municipal pour examiner uniquement les idées de votre commune, voter à main levée, fusionner/créer si besoin et choisir votre Top 3 par catégorie.',
+            colorClass: 'border-amber-200 bg-amber-50/70',
+            badgeClass: 'bg-ccmvr_orange text-white',
+            pillClass: 'bg-amber-100 text-amber-900'
+        },
+        {
+            num: 3,
+            icon: '⚖️',
+            title: 'Étude en commission EPCI',
+            period: 'Printemps',
+            actor: 'Chaque commission thématique',
+            desc: 'Les Top 3 des communes sont étudiés uniquement par la commission thématique concernée (votes à main levée ou en direct, fusion/création d’actions) pour arbitrer le Top 3 communautaire.',
+            colorClass: 'border-emerald-200 bg-emerald-50/70',
+            badgeClass: 'bg-emerald-600 text-white',
+            pillClass: 'bg-emerald-100 text-emerald-900'
+        },
+        {
+            num: 4,
+            icon: '🛠️',
+            title: 'Analyse technique & faisabilité',
+            period: 'Instruction services',
+            actor: 'Techniciens de la CCMVR',
+            desc: 'Les services techniques vérifient la réalisabilité de chaque idée : compétences de l’EPCI, intérêt pour toute la collectivité, faisabilité juridique, technique et financière.',
+            colorClass: 'border-sky-200 bg-sky-50/70',
+            badgeClass: 'bg-sky-600 text-white',
+            pillClass: 'bg-sky-100 text-sky-900'
+        },
+        {
+            num: 5,
+            icon: '🎯',
+            title: 'Restitution du Plan-guide',
+            period: 'Présentation finale',
+            actor: 'Élus & Agents du territoire',
+            desc: 'Les actions retenues par catégorie sont présentées officiellement aux élus et aux agents pour lancer la feuille de route 2026–2032.',
+            colorClass: 'border-rose-200 bg-rose-50/60',
+            badgeClass: 'bg-ccmvr_framboise text-white',
+            pillClass: 'bg-rose-100 text-rose-900'
+        }
+    ];
 
     const PORTEE_OPTIONS = [
         { value: 'notre_commune', label: 'Notre commune', desc: 'Action localisée sur notre territoire communal' },
@@ -220,9 +283,11 @@ window.CCMVR_CONFIG = (function () {
     return {
         SUPABASE_URL,
         SUPABASE_KEY,
+        PRIMARY_ADMIN_EMAIL,
         COMMUNES,
         THEMATIQUES,
         PHASES_META,
+        DISPOSITIF_ETAPES,
         PORTEE_OPTIONS,
         COUT_INVESTISSEMENT,
         COUT_FONCTIONNEMENT,

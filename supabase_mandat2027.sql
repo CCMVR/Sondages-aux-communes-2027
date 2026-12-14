@@ -1106,3 +1106,1210 @@ GRANT EXECUTE ON FUNCTION public.mandat2027_cast_commission_vote(uuid, uuid, tex
 GRANT EXECUTE ON FUNCTION public.mandat2027_get_my_summary(text, uuid) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mandat2027_admin_merge_propositions(uuid, uuid[]) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.mandat2027_admin_save_commune_basket(text, text, uuid[], text) TO authenticated;
+
+-- ============================================================================
+-- 5. ÉVOLUTIONS v3 : Cloisonnement strict, Animateurs, Codes Commissions & Tests
+-- ============================================================================
+
+-- 5.1 Colonnes additives is_test et métadonnées d'animation
+ALTER TABLE public.mandat2027_elus ADD COLUMN IF NOT EXISTS is_test boolean NOT NULL DEFAULT false;
+ALTER TABLE public.mandat2027_propositions ADD COLUMN IF NOT EXISTS is_test boolean NOT NULL DEFAULT false;
+ALTER TABLE public.mandat2027_propositions ALTER COLUMN elu_id DROP NOT NULL;
+ALTER TABLE public.mandat2027_propositions ADD COLUMN IF NOT EXISTS origine_phase integer NOT NULL DEFAULT 1;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'mandat2027_propositions_origine_phase_check') THEN
+        ALTER TABLE public.mandat2027_propositions ADD CONSTRAINT mandat2027_propositions_origine_phase_check CHECK (origine_phase BETWEEN 1 AND 3);
+    END IF;
+END $$;
+ALTER TABLE public.mandat2027_propositions ADD COLUMN IF NOT EXISTS voix_commune_assemblee integer;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'mandat2027_propositions_voix_commune_check') THEN
+        ALTER TABLE public.mandat2027_propositions ADD CONSTRAINT mandat2027_propositions_voix_commune_check CHECK (voix_commune_assemblee IS NULL OR voix_commune_assemblee >= 0);
+    END IF;
+END $$;
+
+ALTER TABLE public.mandat2027_votes ADD COLUMN IF NOT EXISTS is_test boolean NOT NULL DEFAULT false;
+ALTER TABLE public.mandat2027_soutiens_p1 ADD COLUMN IF NOT EXISTS is_test boolean NOT NULL DEFAULT false;
+ALTER TABLE public.mandat2027_paniers_communes ADD COLUMN IF NOT EXISTS is_test boolean NOT NULL DEFAULT false;
+ALTER TABLE public.mandat2027_votes_commission ADD COLUMN IF NOT EXISTS is_test boolean NOT NULL DEFAULT false;
+ALTER TABLE public.mandat2027_arbitrages_commission ADD COLUMN IF NOT EXISTS is_test boolean NOT NULL DEFAULT false;
+
+-- Index partiels pour purge rapide des données de test
+CREATE INDEX IF NOT EXISTS idx_mandat2027_elus_is_test ON public.mandat2027_elus (id) WHERE is_test = true;
+CREATE INDEX IF NOT EXISTS idx_mandat2027_props_is_test ON public.mandat2027_propositions (id) WHERE is_test = true;
+CREATE INDEX IF NOT EXISTS idx_mandat2027_paniers_is_test ON public.mandat2027_paniers_communes (id) WHERE is_test = true;
+CREATE INDEX IF NOT EXISTS idx_mandat2027_arb_is_test ON public.mandat2027_arbitrages_commission (proposition_id) WHERE is_test = true;
+
+-- 5.2 Table des codes d'accès des 12 commissions EPCI (Étape 3)
+CREATE TABLE IF NOT EXISTS public.mandat2027_commission_codes (
+    thematique text PRIMARY KEY,
+    code_acces text NOT NULL,
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+INSERT INTO public.mandat2027_commission_codes (thematique, code_acces) VALUES
+    ('eau_assainissement', 'COMM-EAU-2027'),
+    ('environnement_energie', 'COMM-ENV-2027'),
+    ('enfance_jeunesse_solidarite', 'COMM-ENFANCE-2027'),
+    ('sport_culture', 'COMM-SPORT-2027'),
+    ('mobilite', 'COMM-MOBILITE-2027'),
+    ('economie', 'COMM-ECO-2027'),
+    ('tourisme', 'COMM-TOURISME-2027'),
+    ('gemapi', 'COMM-GEMAPI-2027'),
+    ('batiment_travaux', 'COMM-BATIMENT-2027'),
+    ('dechets', 'COMM-DECHETS-2027'),
+    ('cooperation_mutualisation', 'COMM-COOP-2027'),
+    ('logement_pvd', 'COMM-LOGEMENT-2027')
+ON CONFLICT (thematique) DO NOTHING;
+
+ALTER TABLE public.mandat2027_commission_codes ENABLE ROW LEVEL SECURITY;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_policies
+        WHERE schemaname = 'public' AND tablename = 'mandat2027_commission_codes' AND policyname = 'mandat2027_admin_all_commission_codes'
+    ) THEN
+        CREATE POLICY mandat2027_admin_all_commission_codes
+        ON public.mandat2027_commission_codes
+        FOR ALL TO authenticated
+        USING (lower(coalesce(auth.jwt() ->> 'email', '')) IN ('admin2@ccmvr.fr', 'admin@ccmvr.fr'))
+        WITH CHECK (lower(coalesce(auth.jwt() ->> 'email', '')) IN ('admin2@ccmvr.fr', 'admin@ccmvr.fr'));
+    END IF;
+END $$;
+
+-- 5.3 Verrouillage de l'ancien catalogue territorial global (zéro fuite inter-élus / inter-communes)
+REVOKE EXECUTE ON FUNCTION public.mandat2027_get_territory_catalog(text, uuid, text) FROM PUBLIC, anon, authenticated;
+CREATE OR REPLACE FUNCTION public.mandat2027_get_territory_catalog(
+    p_thematique text,
+    p_elu_id uuid,
+    p_commune text
+)
+RETURNS TABLE (
+    id uuid, intitule text, description text, besoin_publics text, portee_communes text,
+    communes_concernees text[], cout_investissement text, cout_fonctionnement text, financements text,
+    acteurs_associer text[], acteurs_autres text, echeance text, indicateurs text, created_at timestamptz,
+    is_mine boolean, soutiens_count bigint, i_supported boolean, in_my_commune_basket boolean, my_commune_rang integer
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    RAISE EXCEPTION 'Accès au catalogue global désactivé : utilisez l''accès communal (Étape 2) ou commission (Étape 3).';
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.mandat2027_get_territory_catalog(text, uuid, text) FROM PUBLIC, anon, authenticated;
+
+-- 5.4 Mise à jour de mandat2027_get_user_overview & mandat2027_get_my_summary sans fuite
+CREATE OR REPLACE FUNCTION public.mandat2027_get_user_overview(
+    p_commune text,
+    p_elu_id uuid
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_phases jsonb;
+    v_overview jsonb;
+    v_themes text[] := ARRAY[
+        'eau_assainissement', 'environnement_energie', 'enfance_jeunesse_solidarite',
+        'sport_culture', 'mobilite', 'economie', 'tourisme', 'gemapi',
+        'batiment_travaux', 'dechets', 'cooperation_mutualisation', 'logement_pvd'
+    ];
+BEGIN
+    v_phases := public.mandat2027_get_phases_state();
+
+    SELECT COALESCE(jsonb_agg(row_to_json(t)), '[]'::jsonb)
+    INTO v_overview
+    FROM (
+        SELECT
+            th AS thematique,
+            public.mandat2027_resolve_phase(th) AS phase,
+            (
+                SELECT COUNT(*)::bigint
+                FROM public.mandat2027_propositions p
+                WHERE p.thematique = th AND p.elu_id = p_elu_id AND p.statut = 'active'
+            ) AS my_propositions_count,
+            CASE
+                WHEN public.mandat2027_resolve_phase(th) = 1 THEN 0::bigint
+                WHEN public.mandat2027_resolve_phase(th) = 2 THEN (
+                    SELECT COUNT(*)::bigint
+                    FROM public.mandat2027_propositions p
+                    WHERE p.thematique = th AND p.commune = trim(p_commune) AND p.statut = 'active'
+                )
+                ELSE (
+                    SELECT COUNT(*)::bigint
+                    FROM public.mandat2027_propositions p
+                    WHERE p.thematique = th AND p.statut = 'active'
+                      AND (
+                          EXISTS (SELECT 1 FROM public.mandat2027_paniers_communes b WHERE b.proposition_id = p.id)
+                          OR p.origine_phase = 3
+                      )
+                )
+            END AS territory_propositions_count,
+            (
+                SELECT COUNT(*)::bigint
+                FROM public.mandat2027_paniers_communes b
+                WHERE b.thematique = th AND b.commune = trim(p_commune)
+            ) AS commune_basket_count,
+            (
+                SELECT COUNT(*)::bigint
+                FROM public.mandat2027_arbitrages_commission a
+                WHERE a.thematique = th AND a.retenue_top3 = true
+            ) AS commission_top3_count
+        FROM unnest(v_themes) AS th
+    ) t;
+
+    RETURN jsonb_build_object(
+        'phases', v_phases,
+        'overview', v_overview
+    );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.mandat2027_get_my_summary(
+    p_commune text,
+    p_elu_id uuid
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_props jsonb;
+    v_basket jsonb;
+BEGIN
+    SELECT COALESCE(jsonb_agg(row_to_json(t) ORDER BY t.thematique, t.created_at), '[]'::jsonb)
+    INTO v_props
+    FROM (
+        SELECT
+            p.id, p.thematique, p.intitule, p.echeance, p.cout_investissement, p.created_at,
+            0::bigint AS soutiens_count,
+            CASE
+                WHEN public.mandat2027_resolve_phase(p.thematique) >= 2 THEN
+                    (SELECT COUNT(*)::bigint FROM public.mandat2027_paniers_communes b WHERE b.proposition_id = p.id AND b.commune = trim(p_commune))
+                ELSE 0::bigint
+            END AS communes_count
+        FROM public.mandat2027_propositions p
+        WHERE p.commune = trim(p_commune)
+          AND p.elu_id = p_elu_id
+          AND p.statut = 'active'
+    ) t;
+
+    SELECT COALESCE(jsonb_agg(row_to_json(t) ORDER BY t.thematique, t.rang), '[]'::jsonb)
+    INTO v_basket
+    FROM (
+        SELECT b.thematique, b.rang, b.proposition_id, p.intitule, b.valide_par
+        FROM public.mandat2027_paniers_communes b
+        JOIN public.mandat2027_propositions p ON p.id = b.proposition_id
+        WHERE b.commune = trim(p_commune)
+          AND p.statut = 'active'
+          AND public.mandat2027_resolve_phase(b.thematique) >= 2
+    ) t;
+
+    RETURN jsonb_build_object(
+        'propositions', v_props,
+        'basket', v_basket
+    );
+END;
+$$;
+
+-- 5.5 RPC Étape 2 : Cloisonnement strict par commune + code communal + anonymat + votes & fusion
+CREATE OR REPLACE FUNCTION public.mandat2027_get_commune_phase2_catalog(
+    p_commune text,
+    p_thematique text,
+    p_code text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_commune text := trim(coalesce(p_commune, ''));
+    v_theme text := trim(coalesce(p_thematique, ''));
+    v_items jsonb;
+    v_valide_par text;
+BEGIN
+    IF public.mandat2027_resolve_phase(v_theme) <> 2 THEN
+        RAISE EXCEPTION 'La consolidation communale (Étape 2) n''est pas ouverte pour cette thématique.';
+    END IF;
+
+    IF NOT public.mandat2027_verify_commune_code(v_commune, p_code) THEN
+        RAISE EXCEPTION 'Code d''accès communal invalide pour %.', v_commune;
+    END IF;
+
+    SELECT b.valide_par INTO v_valide_par
+    FROM public.mandat2027_paniers_communes b
+    WHERE b.commune = v_commune AND b.thematique = v_theme
+    ORDER BY b.rang ASC
+    LIMIT 1;
+
+    SELECT COALESCE(jsonb_agg(row_to_json(t)), '[]'::jsonb)
+    INTO v_items
+    FROM (
+        SELECT
+            p.id,
+            p.intitule,
+            p.description,
+            p.besoin_publics,
+            p.portee_communes,
+            p.communes_concernees,
+            p.cout_investissement,
+            p.cout_fonctionnement,
+            p.financements,
+            p.acteurs_associer,
+            p.acteurs_autres,
+            p.echeance,
+            p.indicateurs,
+            p.created_at,
+            p.origine_phase,
+            p.voix_commune_assemblee,
+            EXISTS (
+                SELECT 1 FROM public.mandat2027_paniers_communes b
+                WHERE b.proposition_id = p.id AND b.commune = v_commune AND b.thematique = v_theme
+            ) AS in_my_commune_basket,
+            (
+                SELECT b.rang FROM public.mandat2027_paniers_communes b
+                WHERE b.proposition_id = p.id AND b.commune = v_commune AND b.thematique = v_theme
+                LIMIT 1
+            ) AS my_commune_rang
+        FROM public.mandat2027_propositions p
+        WHERE p.commune = v_commune
+          AND p.thematique = v_theme
+          AND p.statut = 'active'
+        ORDER BY COALESCE(p.voix_commune_assemblee, 0) DESC, p.created_at ASC
+    ) t;
+
+    RETURN jsonb_build_object(
+        'commune', v_commune,
+        'thematique', v_theme,
+        'valide_par', COALESCE(v_valide_par, ''),
+        'items', v_items
+    );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.mandat2027_commune_set_votes(
+    p_commune text,
+    p_thematique text,
+    p_code text,
+    p_proposition_id uuid,
+    p_voix integer
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_commune text := trim(coalesce(p_commune, ''));
+    v_theme text := trim(coalesce(p_thematique, ''));
+BEGIN
+    IF public.mandat2027_resolve_phase(v_theme) <> 2 THEN
+        RAISE EXCEPTION 'La consolidation communale (Étape 2) n''est pas ouverte pour cette thématique.';
+    END IF;
+    IF NOT public.mandat2027_verify_commune_code(v_commune, p_code) THEN
+        RAISE EXCEPTION 'Code d''accès communal invalide.';
+    END IF;
+    IF p_voix IS NOT NULL AND p_voix < 0 THEN
+        RAISE EXCEPTION 'Le nombre de voix doit être positif ou nul.';
+    END IF;
+
+    UPDATE public.mandat2027_propositions
+    SET voix_commune_assemblee = p_voix
+    WHERE id = p_proposition_id
+      AND commune = v_commune
+      AND thematique = v_theme
+      AND statut = 'active';
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Proposition introuvable pour cette commune et cette thématique.';
+    END IF;
+
+    RETURN jsonb_build_object('id', p_proposition_id, 'voix_commune_assemblee', p_voix);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.mandat2027_commune_create_or_merge_action(
+    p_commune text,
+    p_thematique text,
+    p_code text,
+    p_elu_id uuid,
+    p_intitule text,
+    p_description text,
+    p_besoin_publics text,
+    p_portee_communes text,
+    p_communes_concernees text[],
+    p_cout_investissement text,
+    p_cout_fonctionnement text,
+    p_financements text,
+    p_acteurs_associer text[],
+    p_acteurs_autres text,
+    p_echeance text,
+    p_indicateurs text,
+    p_voix_assemblee integer DEFAULT NULL,
+    p_source_ids uuid[] DEFAULT '{}'
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_commune text := trim(coalesce(p_commune, ''));
+    v_theme text := trim(coalesce(p_thematique, ''));
+    v_sources uuid[] := COALESCE(p_source_ids, '{}');
+    v_sid uuid;
+    v_new_id uuid;
+    v_merged_count integer := 0;
+    v_basket record;
+BEGIN
+    IF public.mandat2027_resolve_phase(v_theme) <> 2 THEN
+        RAISE EXCEPTION 'La consolidation communale (Étape 2) n''est pas ouverte pour cette thématique.';
+    END IF;
+    IF NOT public.mandat2027_verify_commune_code(v_commune, p_code) THEN
+        RAISE EXCEPTION 'Code d''accès communal invalide.';
+    END IF;
+    IF trim(coalesce(p_intitule, '')) = '' OR trim(coalesce(p_description, '')) = '' OR trim(coalesce(p_besoin_publics, '')) = '' THEN
+        RAISE EXCEPTION 'Les champs obligatoires doivent être renseignés.';
+    END IF;
+
+    FOREACH v_sid IN ARRAY v_sources LOOP
+        IF NOT EXISTS (
+            SELECT 1 FROM public.mandat2027_propositions p
+            WHERE p.id = v_sid AND p.commune = v_commune AND p.thematique = v_theme AND p.statut = 'active'
+        ) THEN
+            RAISE EXCEPTION 'Une proposition source à fusionner est invalide pour cette commune.';
+        END IF;
+    END LOOP;
+
+    INSERT INTO public.mandat2027_propositions (
+        commune, thematique, elu_id, auteur_nom, intitule, description,
+        besoin_publics, portee_communes, communes_concernees,
+        cout_investissement, cout_fonctionnement, financements,
+        acteurs_associer, acteurs_autres, echeance, indicateurs,
+        statut, origine_phase, voix_commune_assemblee
+    )
+    VALUES (
+        v_commune, v_theme, p_elu_id, 'Conseil municipal (' || v_commune || ')',
+        left(trim(p_intitule), 120), trim(p_description), trim(p_besoin_publics),
+        COALESCE(NULLIF(p_portee_communes, ''), 'notre_commune'), COALESCE(p_communes_concernees, ARRAY[v_commune]),
+        COALESCE(NULLIF(p_cout_investissement, ''), 'Je ne sais pas'), COALESCE(NULLIF(p_cout_fonctionnement, ''), 'Je ne sais pas'),
+        trim(coalesce(p_financements, '')), COALESCE(p_acteurs_associer, '{}'), trim(coalesce(p_acteurs_autres, '')),
+        COALESCE(NULLIF(p_echeance, ''), 'Milieu de mandat (2028-2029)'), trim(coalesce(p_indicateurs, '')),
+        'active', 2, p_voix_assemblee
+    )
+    RETURNING id INTO v_new_id;
+
+    FOREACH v_sid IN ARRAY v_sources LOOP
+        FOR v_basket IN
+            SELECT id, commune, thematique
+            FROM public.mandat2027_paniers_communes
+            WHERE proposition_id = v_sid AND commune = v_commune AND thematique = v_theme
+        LOOP
+            IF EXISTS (
+                SELECT 1 FROM public.mandat2027_paniers_communes
+                WHERE commune = v_basket.commune AND thematique = v_basket.thematique AND proposition_id = v_new_id
+            ) THEN
+                DELETE FROM public.mandat2027_paniers_communes WHERE id = v_basket.id;
+            ELSE
+                UPDATE public.mandat2027_paniers_communes SET proposition_id = v_new_id WHERE id = v_basket.id;
+            END IF;
+        END LOOP;
+
+        UPDATE public.mandat2027_propositions
+        SET statut = 'fusionnee', merged_into_id = v_new_id
+        WHERE id = v_sid;
+
+        v_merged_count := v_merged_count + 1;
+    END LOOP;
+
+    RETURN jsonb_build_object('id', v_new_id, 'merged_count', v_merged_count);
+END;
+$$;
+
+-- Mise à jour de save_commune_basket : exige le code communal ET des idées de cette commune
+CREATE OR REPLACE FUNCTION public.mandat2027_save_commune_basket(
+    p_commune text,
+    p_thematique text,
+    p_code text,
+    p_proposition_ids uuid[],
+    p_valide_par text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_commune text := trim(coalesce(p_commune, ''));
+    v_theme text := trim(coalesce(p_thematique, ''));
+    v_ids uuid[] := COALESCE(p_proposition_ids, '{}');
+    v_phase integer;
+    v_pid uuid;
+    v_idx integer := 0;
+    v_seen uuid[] := '{}';
+BEGIN
+    v_phase := public.mandat2027_resolve_phase(v_theme);
+    IF v_phase <> 2 THEN
+        RAISE EXCEPTION 'La consolidation communale (Étape 2) n''est pas ouverte pour cette thématique.';
+    END IF;
+
+    IF v_commune = '' THEN
+        RAISE EXCEPTION 'Commune manquante.';
+    END IF;
+
+    IF NOT public.mandat2027_verify_commune_code(v_commune, p_code) THEN
+        RAISE EXCEPTION 'Code d''accès communal invalide pour %.', v_commune;
+    END IF;
+
+    IF cardinality(v_ids) > 3 THEN
+        RAISE EXCEPTION 'Un panier communal ne peut contenir plus de 3 propositions.';
+    END IF;
+
+    FOREACH v_pid IN ARRAY v_ids LOOP
+        IF v_pid = ANY(v_seen) THEN
+            RAISE EXCEPTION 'Une même proposition ne peut pas figurer deux fois dans le panier.';
+        END IF;
+        IF NOT EXISTS (
+            SELECT 1 FROM public.mandat2027_propositions p
+            WHERE p.id = v_pid AND p.commune = v_commune AND p.thematique = v_theme AND p.statut = 'active'
+        ) THEN
+            RAISE EXCEPTION 'Proposition invalide ou n''appartenant pas à cette commune / thématique.';
+        END IF;
+        v_seen := array_append(v_seen, v_pid);
+    END LOOP;
+
+    DELETE FROM public.mandat2027_paniers_communes
+    WHERE commune = v_commune AND thematique = v_theme;
+
+    FOREACH v_pid IN ARRAY v_ids LOOP
+        v_idx := v_idx + 1;
+        INSERT INTO public.mandat2027_paniers_communes (commune, thematique, proposition_id, rang, valide_par, updated_at)
+        VALUES (v_commune, v_theme, v_pid, v_idx, trim(coalesce(p_valide_par, '')), now());
+    END LOOP;
+
+    RETURN jsonb_build_object(
+        'commune', v_commune,
+        'thematique', v_theme,
+        'saved_count', v_idx
+    );
+END;
+$$;
+
+-- 5.6 RPC Étape 3 : Cloisonnement par commission + code commission + votes & fusion
+CREATE OR REPLACE FUNCTION public.mandat2027_verify_commission_code(
+    p_thematique text,
+    p_code text
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT EXISTS (
+        SELECT 1
+        FROM public.mandat2027_commission_codes c
+        WHERE c.thematique = trim(p_thematique)
+          AND upper(trim(c.code_acces)) = upper(trim(coalesce(p_code, '')))
+    );
+$$;
+
+DROP FUNCTION IF EXISTS public.mandat2027_get_commission_session(text, uuid);
+CREATE OR REPLACE FUNCTION public.mandat2027_get_commission_session(
+    p_thematique text,
+    p_elu_id uuid,
+    p_code text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_cfg public.mandat2027_config%ROWTYPE;
+    v_theme text := trim(coalesce(p_thematique, ''));
+    v_items jsonb;
+BEGIN
+    IF public.mandat2027_resolve_phase(v_theme) <> 3 THEN
+        RAISE EXCEPTION 'La séance de commission EPCI (Étape 3) n''est pas encore ouverte pour cette thématique.';
+    END IF;
+
+    IF NOT public.mandat2027_verify_commission_code(v_theme, p_code) THEN
+        RAISE EXCEPTION 'Code d''accès de commission invalide.';
+    END IF;
+
+    SELECT * INTO v_cfg FROM public.mandat2027_config WHERE id = 'global';
+
+    SELECT COALESCE(jsonb_agg(row_to_json(t)), '[]'::jsonb)
+    INTO v_items
+    FROM (
+        SELECT
+            p.id,
+            p.commune,
+            p.intitule,
+            p.description,
+            p.besoin_publics,
+            p.portee_communes,
+            p.communes_concernees,
+            p.cout_investissement,
+            p.cout_fonctionnement,
+            p.financements,
+            p.acteurs_associer,
+            p.acteurs_autres,
+            p.echeance,
+            p.indicateurs,
+            p.origine_phase,
+            p.voix_commune_assemblee,
+            COALESCE((
+                SELECT COUNT(*)::bigint
+                FROM public.mandat2027_paniers_communes b
+                WHERE b.proposition_id = p.id
+            ), 0) AS communes_count,
+            COALESCE((
+                SELECT array_agg(b.commune || ' (#' || b.rang || ')' ORDER BY b.rang ASC, b.commune ASC)
+                FROM public.mandat2027_paniers_communes b
+                WHERE b.proposition_id = p.id
+            ), '{}'::text[]) AS communes_list,
+            COALESCE((
+                SELECT COUNT(*)::bigint
+                FROM public.mandat2027_paniers_communes b
+                WHERE b.proposition_id = p.id AND b.rang = 1
+            ), 0) AS rang1_count,
+            COALESCE((
+                SELECT COUNT(*)::bigint
+                FROM public.mandat2027_votes_commission vc
+                WHERE vc.proposition_id = p.id AND vc.vote = 'pour'
+            ), 0) AS smart_pour,
+            COALESCE((
+                SELECT COUNT(*)::bigint
+                FROM public.mandat2027_votes_commission vc
+                WHERE vc.proposition_id = p.id AND vc.vote = 'contre'
+            ), 0) AS smart_contre,
+            COALESCE((
+                SELECT COUNT(*)::bigint
+                FROM public.mandat2027_votes_commission vc
+                WHERE vc.proposition_id = p.id AND vc.vote = 'abstention'
+            ), 0) AS smart_abstention,
+            (
+                SELECT vc.vote
+                FROM public.mandat2027_votes_commission vc
+                WHERE vc.proposition_id = p.id AND vc.elu_id = p_elu_id
+                LIMIT 1
+            ) AS my_vote,
+            COALESCE(a.retenue_top3, false) AS retenue_top3,
+            a.rang_commission,
+            COALESCE(a.est_competence, '') AS est_competence,
+            COALESCE(a.enjeux_servis, '{}'::text[]) AS enjeux_servis,
+            COALESCE(a.coherent_financier, '') AS coherent_financier,
+            COALESCE(a.decision, '') AS decision,
+            COALESCE(a.indicateurs_valides, '') AS indicateurs_valides,
+            COALESCE(a.commentaire, '') AS commentaire,
+            a.voix_pour_manuel,
+            a.voix_contre_manuel,
+            a.voix_abstention_manuel
+        FROM public.mandat2027_propositions p
+        LEFT JOIN public.mandat2027_arbitrages_commission a ON a.proposition_id = p.id
+        WHERE p.thematique = v_theme
+          AND p.statut = 'active'
+          AND (
+              EXISTS (SELECT 1 FROM public.mandat2027_paniers_communes b WHERE b.proposition_id = p.id)
+              OR p.origine_phase = 3
+          )
+        ORDER BY COALESCE(a.retenue_top3, false) DESC, communes_count DESC, rang1_count DESC, COALESCE(a.voix_pour_manuel, 0) DESC, p.created_at ASC
+    ) t;
+
+    RETURN jsonb_build_object(
+        'live_open', COALESCE(v_cfg.commission_live_open, false) AND v_cfg.commission_live_theme = v_theme,
+        'live_theme', v_cfg.commission_live_theme,
+        'items', v_items
+    );
+END;
+$$;
+
+DROP FUNCTION IF EXISTS public.mandat2027_cast_commission_vote(uuid, uuid, text);
+CREATE OR REPLACE FUNCTION public.mandat2027_cast_commission_vote(
+    p_elu_id uuid,
+    p_proposition_id uuid,
+    p_vote text,
+    p_code text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_cfg public.mandat2027_config%ROWTYPE;
+    v_prop public.mandat2027_propositions%ROWTYPE;
+    v_phase integer;
+    v_pour bigint;
+    v_contre bigint;
+    v_abst bigint;
+BEGIN
+    IF p_vote NOT IN ('pour', 'contre', 'abstention') THEN
+        RAISE EXCEPTION 'Vote invalide.';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.mandat2027_elus WHERE id = p_elu_id) THEN
+        RAISE EXCEPTION 'Profil élu introuvable.';
+    END IF;
+    SELECT * INTO v_prop FROM public.mandat2027_propositions WHERE id = p_proposition_id AND statut = 'active';
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Proposition introuvable.';
+    END IF;
+    IF NOT public.mandat2027_verify_commission_code(v_prop.thematique, p_code) THEN
+        RAISE EXCEPTION 'Code d''accès de commission invalide.';
+    END IF;
+
+    v_phase := public.mandat2027_resolve_phase(v_prop.thematique);
+    SELECT * INTO v_cfg FROM public.mandat2027_config WHERE id = 'global';
+
+    IF v_phase <> 3 OR NOT (COALESCE(v_cfg.commission_live_open, false) AND v_cfg.commission_live_theme = v_prop.thematique) THEN
+        RAISE EXCEPTION 'Le vote en direct n''est pas ouvert pour cette commission.';
+    END IF;
+
+    INSERT INTO public.mandat2027_votes_commission (thematique, proposition_id, elu_id, vote, updated_at)
+    VALUES (v_prop.thematique, p_proposition_id, p_elu_id, p_vote, now())
+    ON CONFLICT (elu_id, proposition_id)
+    DO UPDATE SET vote = EXCLUDED.vote, updated_at = now();
+
+    UPDATE public.mandat2027_elus SET last_seen_at = now() WHERE id = p_elu_id;
+
+    SELECT
+        COUNT(*) FILTER (WHERE vote = 'pour')::bigint,
+        COUNT(*) FILTER (WHERE vote = 'contre')::bigint,
+        COUNT(*) FILTER (WHERE vote = 'abstention')::bigint
+    INTO v_pour, v_contre, v_abst
+    FROM public.mandat2027_votes_commission
+    WHERE proposition_id = p_proposition_id;
+
+    RETURN jsonb_build_object(
+        'my_vote', p_vote,
+        'smart_pour', v_pour,
+        'smart_contre', v_contre,
+        'smart_abstention', v_abst
+    );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.mandat2027_commission_save_arbitrage(
+    p_thematique text,
+    p_code text,
+    p_proposition_id uuid,
+    p_voix_pour integer DEFAULT NULL,
+    p_voix_contre integer DEFAULT NULL,
+    p_voix_abstention integer DEFAULT NULL,
+    p_retenue_top3 boolean DEFAULT false,
+    p_est_competence text DEFAULT '',
+    p_enjeux_servis text[] DEFAULT '{}',
+    p_coherent_financier text DEFAULT '',
+    p_decision text DEFAULT '',
+    p_indicateurs_valides text DEFAULT '',
+    p_commentaire text DEFAULT ''
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_theme text := trim(coalesce(p_thematique, ''));
+    v_top3_count integer;
+BEGIN
+    IF public.mandat2027_resolve_phase(v_theme) <> 3 THEN
+        RAISE EXCEPTION 'La séance de commission EPCI (Étape 3) n''est pas ouverte pour cette thématique.';
+    END IF;
+    IF NOT public.mandat2027_verify_commission_code(v_theme, p_code) THEN
+        RAISE EXCEPTION 'Code d''accès de commission invalide.';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM public.mandat2027_propositions p
+        WHERE p.id = p_proposition_id AND p.thematique = v_theme AND p.statut = 'active'
+    ) THEN
+        RAISE EXCEPTION 'Proposition introuvable pour cette commission.';
+    END IF;
+
+    IF COALESCE(p_retenue_top3, false) THEN
+        SELECT COUNT(*)::integer INTO v_top3_count
+        FROM public.mandat2027_arbitrages_commission
+        WHERE thematique = v_theme AND retenue_top3 = true AND proposition_id <> p_proposition_id;
+        IF v_top3_count >= 3 THEN
+            RAISE EXCEPTION '3 actions sont déjà retenues dans le Top 3 de cette commission.';
+        END IF;
+    END IF;
+
+    INSERT INTO public.mandat2027_arbitrages_commission (
+        proposition_id, thematique, voix_pour_manuel, voix_contre_manuel, voix_abstention_manuel,
+        retenue_top3, est_competence, enjeux_servis, coherent_financier, decision,
+        indicateurs_valides, commentaire, updated_at
+    )
+    VALUES (
+        p_proposition_id, v_theme, p_voix_pour, p_voix_contre, p_voix_abstention,
+        COALESCE(p_retenue_top3, false), COALESCE(p_est_competence, ''), COALESCE(p_enjeux_servis, '{}'),
+        COALESCE(p_coherent_financier, ''), COALESCE(p_decision, ''),
+        COALESCE(p_indicateurs_valides, ''), COALESCE(p_commentaire, ''), now()
+    )
+    ON CONFLICT (proposition_id)
+    DO UPDATE SET
+        voix_pour_manuel = EXCLUDED.voix_pour_manuel,
+        voix_contre_manuel = EXCLUDED.voix_contre_manuel,
+        voix_abstention_manuel = EXCLUDED.voix_abstention_manuel,
+        retenue_top3 = EXCLUDED.retenue_top3,
+        est_competence = EXCLUDED.est_competence,
+        enjeux_servis = EXCLUDED.enjeux_servis,
+        coherent_financier = EXCLUDED.coherent_financier,
+        decision = EXCLUDED.decision,
+        indicateurs_valides = EXCLUDED.indicateurs_valides,
+        commentaire = EXCLUDED.commentaire,
+        updated_at = now();
+
+    RETURN jsonb_build_object('proposition_id', p_proposition_id, 'retenue_top3', COALESCE(p_retenue_top3, false));
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.mandat2027_commission_create_or_merge_action(
+    p_thematique text,
+    p_code text,
+    p_elu_id uuid,
+    p_intitule text,
+    p_description text,
+    p_besoin_publics text,
+    p_portee_communes text,
+    p_communes_concernees text[],
+    p_cout_investissement text,
+    p_cout_fonctionnement text,
+    p_financements text,
+    p_acteurs_associer text[],
+    p_acteurs_autres text,
+    p_echeance text,
+    p_indicateurs text,
+    p_voix_pour integer DEFAULT NULL,
+    p_source_ids uuid[] DEFAULT '{}'
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_theme text := trim(coalesce(p_thematique, ''));
+    v_sources uuid[] := COALESCE(p_source_ids, '{}');
+    v_sid uuid;
+    v_new_id uuid;
+    v_merged_count integer := 0;
+    v_basket record;
+BEGIN
+    IF public.mandat2027_resolve_phase(v_theme) <> 3 THEN
+        RAISE EXCEPTION 'La séance de commission EPCI (Étape 3) n''est pas ouverte pour cette thématique.';
+    END IF;
+    IF NOT public.mandat2027_verify_commission_code(v_theme, p_code) THEN
+        RAISE EXCEPTION 'Code d''accès de commission invalide.';
+    END IF;
+    IF trim(coalesce(p_intitule, '')) = '' OR trim(coalesce(p_description, '')) = '' OR trim(coalesce(p_besoin_publics, '')) = '' THEN
+        RAISE EXCEPTION 'Les champs obligatoires doivent être renseignés.';
+    END IF;
+
+    FOREACH v_sid IN ARRAY v_sources LOOP
+        IF NOT EXISTS (
+            SELECT 1 FROM public.mandat2027_propositions p
+            WHERE p.id = v_sid AND p.thematique = v_theme AND p.statut = 'active'
+        ) THEN
+            RAISE EXCEPTION 'Une proposition source à fusionner est invalide pour cette commission.';
+        END IF;
+    END LOOP;
+
+    INSERT INTO public.mandat2027_propositions (
+        commune, thematique, elu_id, auteur_nom, intitule, description,
+        besoin_publics, portee_communes, communes_concernees,
+        cout_investissement, cout_fonctionnement, financements,
+        acteurs_associer, acteurs_autres, echeance, indicateurs,
+        statut, origine_phase
+    )
+    VALUES (
+        'Commission EPCI', v_theme, p_elu_id, 'Commission EPCI',
+        left(trim(p_intitule), 120), trim(p_description), trim(p_besoin_publics),
+        COALESCE(NULLIF(p_portee_communes, ''), 'toutes_communes'), COALESCE(p_communes_concernees, '{}'),
+        COALESCE(NULLIF(p_cout_investissement, ''), 'Je ne sais pas'), COALESCE(NULLIF(p_cout_fonctionnement, ''), 'Je ne sais pas'),
+        trim(coalesce(p_financements, '')), COALESCE(p_acteurs_associer, '{}'), trim(coalesce(p_acteurs_autres, '')),
+        COALESCE(NULLIF(p_echeance, ''), 'Milieu de mandat (2028-2029)'), trim(coalesce(p_indicateurs, '')),
+        'active', 3
+    )
+    RETURNING id INTO v_new_id;
+
+    FOREACH v_sid IN ARRAY v_sources LOOP
+        FOR v_basket IN
+            SELECT id, commune, thematique
+            FROM public.mandat2027_paniers_communes
+            WHERE proposition_id = v_sid
+        LOOP
+            IF EXISTS (
+                SELECT 1 FROM public.mandat2027_paniers_communes
+                WHERE commune = v_basket.commune AND thematique = v_basket.thematique AND proposition_id = v_new_id
+            ) THEN
+                DELETE FROM public.mandat2027_paniers_communes WHERE id = v_basket.id;
+            ELSE
+                UPDATE public.mandat2027_paniers_communes SET proposition_id = v_new_id WHERE id = v_basket.id;
+            END IF;
+        END LOOP;
+
+        INSERT INTO public.mandat2027_votes_commission (thematique, proposition_id, elu_id, vote, updated_at)
+        SELECT v_theme, v_new_id, vc.elu_id, vc.vote, vc.updated_at
+        FROM public.mandat2027_votes_commission vc
+        WHERE vc.proposition_id = v_sid
+        ON CONFLICT (elu_id, proposition_id) DO NOTHING;
+
+        UPDATE public.mandat2027_propositions
+        SET statut = 'fusionnee', merged_into_id = v_new_id
+        WHERE id = v_sid;
+
+        v_merged_count := v_merged_count + 1;
+    END LOOP;
+
+    IF p_voix_pour IS NOT NULL THEN
+        INSERT INTO public.mandat2027_arbitrages_commission (proposition_id, thematique, voix_pour_manuel, updated_at)
+        VALUES (v_new_id, v_theme, p_voix_pour, now())
+        ON CONFLICT (proposition_id) DO UPDATE SET voix_pour_manuel = EXCLUDED.voix_pour_manuel, updated_at = now();
+    END IF;
+
+    RETURN jsonb_build_object('id', v_new_id, 'merged_count', v_merged_count);
+END;
+$$;
+
+-- 5.7 Fonctions Admin exclusives à admin@ccmvr.fr : Données de test & Réinitialisation
+CREATE OR REPLACE FUNCTION public.mandat2027_admin_clear_test_data()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_email text := lower(coalesce(auth.jwt() ->> 'email', ''));
+    v_del_props integer := 0;
+    v_del_elus integer := 0;
+BEGIN
+    IF v_email <> 'admin@ccmvr.fr' THEN
+        RAISE EXCEPTION 'Action réservée exclusivement à admin@ccmvr.fr.';
+    END IF;
+
+    DELETE FROM public.mandat2027_arbitrages_commission
+    WHERE is_test = true OR proposition_id IN (SELECT id FROM public.mandat2027_propositions WHERE is_test = true);
+
+    DELETE FROM public.mandat2027_votes_commission
+    WHERE is_test = true
+       OR proposition_id IN (SELECT id FROM public.mandat2027_propositions WHERE is_test = true)
+       OR elu_id IN (SELECT id FROM public.mandat2027_elus WHERE is_test = true);
+
+    DELETE FROM public.mandat2027_paniers_communes
+    WHERE is_test = true OR proposition_id IN (SELECT id FROM public.mandat2027_propositions WHERE is_test = true);
+
+    DELETE FROM public.mandat2027_soutiens_p1
+    WHERE is_test = true
+       OR proposition_id IN (SELECT id FROM public.mandat2027_propositions WHERE is_test = true)
+       OR elu_id IN (SELECT id FROM public.mandat2027_elus WHERE is_test = true);
+
+    DELETE FROM public.mandat2027_votes
+    WHERE is_test = true
+       OR proposition_id IN (SELECT id FROM public.mandat2027_propositions WHERE is_test = true)
+       OR elu_id IN (SELECT id FROM public.mandat2027_elus WHERE is_test = true);
+
+    DELETE FROM public.mandat2027_propositions WHERE is_test = true;
+    GET DIAGNOSTICS v_del_props = ROW_COUNT;
+
+    DELETE FROM public.mandat2027_elus WHERE is_test = true;
+    GET DIAGNOSTICS v_del_elus = ROW_COUNT;
+
+    RETURN jsonb_build_object(
+        'deleted_propositions', v_del_props,
+        'deleted_elus', v_del_elus
+    );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.mandat2027_admin_reset_all_data(p_confirmation text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_email text := lower(coalesce(auth.jwt() ->> 'email', ''));
+BEGIN
+    IF v_email <> 'admin@ccmvr.fr' THEN
+        RAISE EXCEPTION 'Action réservée exclusivement à admin@ccmvr.fr.';
+    END IF;
+    IF coalesce(p_confirmation, '') <> 'REINITIALISER' THEN
+        RAISE EXCEPTION 'Confirmation invalide : tapez exactement REINITIALISER.';
+    END IF;
+
+    DELETE FROM public.mandat2027_arbitrages_commission;
+    DELETE FROM public.mandat2027_votes_commission;
+    DELETE FROM public.mandat2027_paniers_communes;
+    DELETE FROM public.mandat2027_soutiens_p1;
+    DELETE FROM public.mandat2027_votes;
+    DELETE FROM public.mandat2027_propositions;
+    DELETE FROM public.mandat2027_elus;
+
+    UPDATE public.mandat2027_config
+    SET mode_pilotage = 'manuel',
+        phase_globale = 1,
+        phase_overrides = '{}'::jsonb,
+        commission_live_theme = NULL,
+        commission_live_open = false,
+        updated_at = now()
+    WHERE id = 'global';
+
+    RETURN jsonb_build_object('reset', true);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.mandat2027_admin_seed_test_data()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_email text := lower(coalesce(auth.jwt() ->> 'email', ''));
+    v_communes text[] := ARRAY[
+        'Bas-en-Basset', 'Beauzac', 'Boisset', 'La Chapelle-d''Aurec',
+        'Les Villettes', 'Malvalette', 'Monistrol-sur-Loire', 'Saint-André-de-Chalencon',
+        'Saint-Pal-de-Chalencon', 'Saint-Pal-de-Mons', 'Sainte-Sigolène',
+        'Solignac-sous-Roche', 'Tiranges', 'Valprivas'
+    ];
+    v_themes text[] := ARRAY[
+        'eau_assainissement', 'environnement_energie', 'enfance_jeunesse_solidarite',
+        'sport_culture', 'mobilite', 'economie', 'tourisme', 'gemapi',
+        'batiment_travaux', 'dechets', 'cooperation_mutualisation', 'logement_pvd'
+    ];
+    v_prenoms text[] := ARRAY['Claire', 'Marc', 'Sophie', 'Jean-Luc', 'Nadia', 'Philippe', 'Isabelle', 'Laurent', 'Céline', 'Thierry', 'Valérie', 'Olivier', 'Hélène', 'Benoît'];
+    v_noms text[] := ARRAY['Martin', 'Bernard', 'Faure', 'Roux', 'Blanc', 'Girard', 'Morel', 'Fournier', 'Gauthier', 'Vial', 'Perrin', 'Roche', 'Clément', 'Reynaud'];
+    v_invests text[] := ARRAY['< 50 k€', '50 à 200 k€', '> 200 k€', 'Je ne sais pas'];
+    v_foncts text[] := ARRAY['Aucun', '< 10 k€', '10 à 50 k€', '> 50 k€'];
+    v_echs text[] := ARRAY['Début de mandat (2026-2027)', 'Milieu de mandat (2028-2029)', 'Fin de mandat (2030-2032)'];
+    v_publics text[] := ARRAY['Tous les habitants', 'Familles / Enfance / Jeunesse', 'Seniors / Publics fragiles', 'Communes / Services publics', 'Entreprises / Commerces / Agriculture', 'Associations / Sport & Culture', 'Visiteurs / Touristes'];
+    v_besoins text[] := ARRAY['Créer un nouvel équipement ou service', 'Rénover / moderniser / sécuriser l''existant', 'Mutualiser des moyens entre communes', 'Transition écologique / énergie / eau', 'Attractivité économique / emploi / tourisme', 'Mobilité / déplacements / accessibilité', 'Lien social / solidarité / culture / sport'];
+    v_titles text[] := ARRAY[
+        'Schéma directeur de sécurisation de la ressource en eau potable',
+        'Réseau de chaleur bois-énergie pour les équipements publics',
+        'Pôle intercommunal petite enfance et relais familles itinérant',
+        'Pass culture et sport jeune à l''échelle des 14 communes',
+        'Voie verte cyclable et sécurisation des liaisons douces inter-bourgs',
+        'Pépinière d''artisans et foncier économique mutualisé',
+        'Valorisation des Gorges de la Loire et signalétique VTT unifiée',
+        'Restauration des zones humides et prévention des crues',
+        'Programme de rénovation thermique des bâtiments communaux',
+        'Déploiement du compostage collectif et réduction des ordures résiduelles',
+        'Groupement d''achat et brigade technique mutualisée entre mairies',
+        'Opération programmée d''amélioration de l''habitat en centre-bourg'
+    ];
+    v_alt_titles text[] := ARRAY[
+        'Modernisation des stations d''épuration et réduction des fuites',
+        'Ombrières photovoltaïques sur les parkings communautaires',
+        'Maison des adolescents et accompagnement des seniors isolés',
+        'Soutien mutualisé aux festivals et équipements sportifs structurants',
+        'Navette à la demande et covoiturage organisé vers les bassins d''emploi',
+        'Plateforme d''achats locaux et circuits courts pour la restauration collective',
+        'Accueil touristique connecté et circuits patrimoniaux des chapelles',
+        'Entretien coordonné des berges et gestion des eaux pluviales',
+        'Accessibilité PMR des mairies et équipements scolaires',
+        'Modernisation des déchèteries et ressourcerie intercommunale',
+        'Mutualisation des logiciels métiers et cybersécurité des communes',
+        'Aide à la remise sur le marché des logements vacants en cœur de village'
+    ];
+    c_idx integer;
+    e_idx integer;
+    t_idx integer;
+    k integer;
+    v_commune text;
+    v_theme text;
+    v_elu_id uuid;
+    v_elu_ids uuid[];
+    v_prop_id uuid;
+    v_intitule text;
+    v_elu_count integer := 0;
+    v_prop_count integer := 0;
+    v_basket_count integer := 0;
+    v_arb_count integer := 0;
+    v_pick record;
+    v_rang integer;
+    v_top3 integer;
+BEGIN
+    IF v_email <> 'admin@ccmvr.fr' THEN
+        RAISE EXCEPTION 'Action réservée exclusivement à admin@ccmvr.fr.';
+    END IF;
+
+    PERFORM public.mandat2027_admin_clear_test_data();
+
+    FOR c_idx IN 1..array_length(v_communes, 1) LOOP
+        v_commune := v_communes[c_idx];
+        v_elu_ids := '{}';
+
+        FOR e_idx IN 1..3 LOOP
+            INSERT INTO public.mandat2027_elus (commune, prenom, nom, nom_normalise, is_test)
+            VALUES (
+                v_commune,
+                v_prenoms[((c_idx + e_idx * 3) % array_length(v_prenoms, 1)) + 1],
+                v_noms[((c_idx * 2 + e_idx) % array_length(v_noms, 1)) + 1],
+                lower(v_prenoms[((c_idx + e_idx * 3) % array_length(v_prenoms, 1)) + 1] || ' ' || v_noms[((c_idx * 2 + e_idx) % array_length(v_noms, 1)) + 1]) || ' test ' || e_idx,
+                true
+            )
+            ON CONFLICT ON CONSTRAINT mandat2027_elus_commune_nom_unique
+            DO UPDATE SET last_seen_at = now(), is_test = true
+            RETURNING id INTO v_elu_id;
+
+            v_elu_ids := array_append(v_elu_ids, v_elu_id);
+            v_elu_count := v_elu_count + 1;
+        END LOOP;
+
+        -- Chaque commune dépose des idées sur 7 thématiques variées (avec doublons réalistes sur certains thèmes)
+        FOR k IN 0..6 LOOP
+            t_idx := ((c_idx + k * 2 - 1) % array_length(v_themes, 1)) + 1;
+            v_theme := v_themes[t_idx];
+
+            -- Idée 1 (élu 1)
+            v_intitule := v_titles[t_idx] || ' (' || v_commune || ')';
+            INSERT INTO public.mandat2027_propositions (
+                commune, thematique, elu_id, auteur_nom, intitule, description, besoin_publics,
+                portee_communes, communes_concernees, cout_investissement, cout_fonctionnement,
+                financements, acteurs_associer, echeance, indicateurs, statut, origine_phase,
+                voix_commune_assemblee, is_test
+            ) VALUES (
+                v_commune, v_theme, v_elu_ids[1],
+                v_prenoms[((c_idx + 3) % 14) + 1] || ' ' || v_noms[((c_idx * 2 + 1) % 14) + 1],
+                left(v_intitule, 115),
+                'Action proposée pour répondre aux besoins identifiés sur ' || v_commune || ' et préparer la feuille de route intercommunale 2026-2032.',
+                'Public : ' || v_publics[((t_idx + c_idx) % 7) + 1] || ' | Besoin : ' || v_besoins[((t_idx + k) % 7) + 1],
+                CASE WHEN (c_idx + k) % 3 = 0 THEN 'toutes_communes' ELSE 'notre_commune' END,
+                ARRAY[v_commune],
+                v_invests[((c_idx + t_idx) % 4) + 1],
+                v_foncts[((c_idx + k) % 4) + 1],
+                'DETR (État), Région AuRA, Département 43',
+                ARRAY['Communes', 'Habitants'],
+                v_echs[((c_idx + k) % 3) + 1],
+                'Nombre de bénéficiaires et réalisation dans les délais',
+                'active', 1, 8 + ((c_idx + k) % 12), true
+            );
+            v_prop_count := v_prop_count + 1;
+
+            -- Idée 2 (élu 2) sur les 4 premières itérations pour avoir du choix en Étape 2
+            IF k < 4 THEN
+                v_intitule := v_alt_titles[t_idx] || ' — ' || v_commune;
+                INSERT INTO public.mandat2027_propositions (
+                    commune, thematique, elu_id, auteur_nom, intitule, description, besoin_publics,
+                    portee_communes, communes_concernees, cout_investissement, cout_fonctionnement,
+                    financements, acteurs_associer, echeance, indicateurs, statut, origine_phase,
+                    voix_commune_assemblee, is_test
+                ) VALUES (
+                    v_commune, v_theme, v_elu_ids[2],
+                    v_prenoms[((c_idx + 6) % 14) + 1] || ' ' || v_noms[((c_idx * 2 + 2) % 14) + 1],
+                    left(v_intitule, 115),
+                    'Proposition complémentaire issue de la consultation des élus de ' || v_commune || ' sur la thématique.',
+                    'Public : ' || v_publics[((t_idx + 2) % 7) + 1] || ' | Besoin : ' || v_besoins[((t_idx + 1) % 7) + 1],
+                    'plusieurs_communes',
+                    ARRAY[v_commune, v_communes[(c_idx % 14) + 1]],
+                    v_invests[((c_idx + k + 1) % 4) + 1],
+                    v_foncts[((t_idx + 1) % 4) + 1],
+                    'Fonds Vert, Département 43',
+                    ARRAY['Communes', 'Associations'],
+                    v_echs[((t_idx + k) % 3) + 1],
+                    'Taux de satisfaction des usagers et bilan annuel',
+                    'active', 1, 5 + ((c_idx * 2 + k) % 10), true
+                );
+                v_prop_count := v_prop_count + 1;
+            END IF;
+        END LOOP;
+    END LOOP;
+
+    -- Étape 2 : Paniers communaux (uniquement parmi les idées de chaque commune !) pour les 12 premières communes
+    FOR c_idx IN 1..12 LOOP
+        v_commune := v_communes[c_idx];
+        FOR t_idx IN 1..array_length(v_themes, 1) LOOP
+            v_theme := v_themes[t_idx];
+            v_rang := 0;
+            FOR v_pick IN
+                SELECT id FROM public.mandat2027_propositions
+                WHERE commune = v_commune AND thematique = v_theme AND statut = 'active' AND is_test = true
+                ORDER BY COALESCE(voix_commune_assemblee, 0) DESC, created_at ASC
+                LIMIT 3
+            LOOP
+                v_rang := v_rang + 1;
+                INSERT INTO public.mandat2027_paniers_communes (commune, thematique, proposition_id, rang, valide_par, is_test)
+                VALUES (v_commune, v_theme, v_pick.id, v_rang, 'Conseil municipal ' || v_commune || ' (Test)', true)
+                ON CONFLICT DO NOTHING;
+                v_basket_count := v_basket_count + 1;
+            END LOOP;
+        END LOOP;
+    END LOOP;
+
+    -- Étape 3 : Arbitrages Commission EPCI sur les 5 premières thématiques (Top 3 + grille)
+    FOR t_idx IN 1..5 LOOP
+        v_theme := v_themes[t_idx];
+        v_top3 := 0;
+        FOR v_pick IN
+            SELECT p.id
+            FROM public.mandat2027_propositions p
+            WHERE p.thematique = v_theme AND p.statut = 'active' AND p.is_test = true
+              AND EXISTS (SELECT 1 FROM public.mandat2027_paniers_communes b WHERE b.proposition_id = p.id)
+            ORDER BY COALESCE(p.voix_commune_assemblee, 0) DESC, p.created_at ASC
+            LIMIT 4
+        LOOP
+            v_top3 := v_top3 + 1;
+            INSERT INTO public.mandat2027_arbitrages_commission (
+                proposition_id, thematique, voix_pour_manuel, voix_contre_manuel, voix_abstention_manuel,
+                retenue_top3, est_competence, enjeux_servis, coherent_financier, decision,
+                indicateurs_valides, commentaire, is_test
+            ) VALUES (
+                v_pick.id, v_theme,
+                14 - v_top3, 1 + (v_top3 % 2), 2,
+                (v_top3 <= 3),
+                'Oui',
+                ARRAY['Ambition', 'Exigence'],
+                CASE WHEN v_top3 <= 2 THEN 'Oui' ELSE 'À redimensionner' END,
+                CASE WHEN v_top3 <= 3 THEN 'Retenue' ELSE 'À reformuler' END,
+                'Suivi semestriel en commission',
+                'Arbitrage simulé (données de test)',
+                true
+            )
+            ON CONFLICT (proposition_id) DO NOTHING;
+            v_arb_count := v_arb_count + 1;
+        END LOOP;
+    END LOOP;
+
+    RETURN jsonb_build_object(
+        'elus_created', v_elu_count,
+        'propositions_created', v_prop_count,
+        'paniers_created', v_basket_count,
+        'arbitrages_created', v_arb_count
+    );
+END;
+$$;
+
+-- Permissions d'exécution v3
+GRANT EXECUTE ON FUNCTION public.mandat2027_get_commune_phase2_catalog(text, text, text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.mandat2027_commune_set_votes(text, text, text, uuid, integer) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.mandat2027_commune_create_or_merge_action(text, text, text, uuid, text, text, text, text, text[], text, text, text, text[], text, text, text, integer, uuid[]) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.mandat2027_verify_commission_code(text, text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.mandat2027_get_commission_session(text, uuid, text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.mandat2027_cast_commission_vote(uuid, uuid, text, text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.mandat2027_commission_save_arbitrage(text, text, uuid, integer, integer, integer, boolean, text, text[], text, text, text, text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.mandat2027_commission_create_or_merge_action(text, text, uuid, text, text, text, text, text[], text, text, text, text[], text, text, text, integer, uuid[]) TO anon, authenticated;
+
+REVOKE ALL ON FUNCTION public.mandat2027_admin_clear_test_data() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.mandat2027_admin_clear_test_data() TO authenticated;
+REVOKE ALL ON FUNCTION public.mandat2027_admin_reset_all_data(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.mandat2027_admin_reset_all_data(text) TO authenticated;
+REVOKE ALL ON FUNCTION public.mandat2027_admin_seed_test_data() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.mandat2027_admin_seed_test_data() TO authenticated;

@@ -98,6 +98,54 @@ window.CCMVR_API = (function () {
         });
     }
 
+    async function verifyCommuneCode(commune, code) {
+        return await callRpc('mandat2027_verify_commune_code', {
+            p_commune: commune,
+            p_code: code || ''
+        });
+    }
+
+    async function getCommunePhase2Catalog(commune, thematique, code) {
+        return await callRpc('mandat2027_get_commune_phase2_catalog', {
+            p_commune: commune,
+            p_thematique: thematique,
+            p_code: code || ''
+        });
+    }
+
+    async function setCommuneVote(commune, thematique, code, propositionId, voix) {
+        return await callRpc('mandat2027_commune_set_votes', {
+            p_commune: commune,
+            p_thematique: thematique,
+            p_code: code || '',
+            p_proposition_id: propositionId,
+            p_voix: voix === '' || voix === null || voix === undefined ? null : Number(voix)
+        });
+    }
+
+    async function communeCreateOrMergeAction(payload) {
+        return await callRpc('mandat2027_commune_create_or_merge_action', {
+            p_commune: payload.commune,
+            p_thematique: payload.thematique,
+            p_code: payload.code || '',
+            p_elu_id: payload.elu_id || null,
+            p_intitule: payload.intitule,
+            p_description: payload.description,
+            p_besoin_publics: payload.besoin_publics,
+            p_portee_communes: payload.portee_communes || 'notre_commune',
+            p_communes_concernees: payload.communes_concernees || [],
+            p_cout_investissement: payload.cout_investissement || 'Je ne sais pas',
+            p_cout_fonctionnement: payload.cout_fonctionnement || 'Je ne sais pas',
+            p_financements: payload.financements || '',
+            p_acteurs_associer: payload.acteurs_associer || [],
+            p_acteurs_autres: payload.acteurs_autres || '',
+            p_echeance: payload.echeance || 'Milieu de mandat (2028-2029)',
+            p_indicateurs: payload.indicateurs || '',
+            p_voix_assemblee: payload.voix_assemblee === '' || payload.voix_assemblee === null || payload.voix_assemblee === undefined ? null : Number(payload.voix_assemblee),
+            p_source_ids: payload.source_ids || []
+        });
+    }
+
     async function saveCommuneBasket(commune, thematique, code, propositionIds, validePar) {
         return await callRpc('mandat2027_save_commune_basket', {
             p_commune: commune,
@@ -108,18 +156,67 @@ window.CCMVR_API = (function () {
         });
     }
 
-    async function getCommissionSession(thematique, eluId) {
-        return await callRpc('mandat2027_get_commission_session', {
+    async function verifyCommissionCode(thematique, code) {
+        return await callRpc('mandat2027_verify_commission_code', {
             p_thematique: thematique,
-            p_elu_id: eluId
+            p_code: code || ''
         });
     }
 
-    async function castCommissionVote(eluId, propositionId, vote) {
+    async function getCommissionSession(thematique, eluId, code) {
+        return await callRpc('mandat2027_get_commission_session', {
+            p_thematique: thematique,
+            p_elu_id: eluId,
+            p_code: code || ''
+        });
+    }
+
+    async function castCommissionVote(eluId, propositionId, vote, code) {
         return await callRpc('mandat2027_cast_commission_vote', {
             p_elu_id: eluId,
             p_proposition_id: propositionId,
-            p_vote: vote
+            p_vote: vote,
+            p_code: code || ''
+        });
+    }
+
+    async function commissionSaveArbitrage(payload) {
+        return await callRpc('mandat2027_commission_save_arbitrage', {
+            p_thematique: payload.thematique,
+            p_code: payload.code || '',
+            p_proposition_id: payload.proposition_id,
+            p_voix_pour: payload.voix_pour === '' || payload.voix_pour === null || payload.voix_pour === undefined ? null : Number(payload.voix_pour),
+            p_voix_contre: payload.voix_contre === '' || payload.voix_contre === null || payload.voix_contre === undefined ? null : Number(payload.voix_contre),
+            p_voix_abstention: payload.voix_abstention === '' || payload.voix_abstention === null || payload.voix_abstention === undefined ? null : Number(payload.voix_abstention),
+            p_retenue_top3: Boolean(payload.retenue_top3),
+            p_est_competence: payload.est_competence || '',
+            p_enjeux_servis: payload.enjeux_servis || [],
+            p_coherent_financier: payload.coherent_financier || '',
+            p_decision: payload.decision || '',
+            p_indicateurs_valides: payload.indicateurs_valides || '',
+            p_commentaire: payload.commentaire || ''
+        });
+    }
+
+    async function commissionCreateOrMergeAction(payload) {
+        return await callRpc('mandat2027_commission_create_or_merge_action', {
+            p_thematique: payload.thematique,
+            p_code: payload.code || '',
+            p_elu_id: payload.elu_id || null,
+            p_intitule: payload.intitule,
+            p_description: payload.description,
+            p_besoin_publics: payload.besoin_publics,
+            p_portee_communes: payload.portee_communes || 'toutes_communes',
+            p_communes_concernees: payload.communes_concernees || [],
+            p_cout_investissement: payload.cout_investissement || 'Je ne sais pas',
+            p_cout_fonctionnement: payload.cout_fonctionnement || 'Je ne sais pas',
+            p_financements: payload.financements || '',
+            p_acteurs_associer: payload.acteurs_associer || [],
+            p_acteurs_autres: payload.acteurs_autres || '',
+            p_echeance: payload.echeance || 'Milieu de mandat (2028-2029)',
+            p_indicateurs: payload.indicateurs || '',
+            p_voix_pour: payload.voix_pour === '' || payload.voix_pour === null || payload.voix_pour === undefined ? null : Number(payload.voix_pour),
+            p_source_ids: payload.source_ids || []
         });
     }
 
@@ -145,17 +242,19 @@ window.CCMVR_API = (function () {
 
     async function fetchAllAdminData() {
         const sb = getClient();
-        const [cfgRes, elusRes, propsRes, soutiensRes, paniersRes, votesCommRes, arbRes] = await Promise.all([
+        const [cfgRes, elusRes, propsRes, soutiensRes, paniersRes, votesCommRes, arbRes, commCodesRes, commissionCodesRes] = await Promise.all([
             sb.from('mandat2027_config').select('*').eq('id', 'global').maybeSingle(),
             sb.from('mandat2027_elus').select('*').order('commune', { ascending: true }).order('nom', { ascending: true }),
             sb.from('mandat2027_propositions').select('*').order('created_at', { ascending: false }),
             sb.from('mandat2027_soutiens_p1').select('*'),
             sb.from('mandat2027_paniers_communes').select('*').order('commune', { ascending: true }).order('rang', { ascending: true }),
             sb.from('mandat2027_votes_commission').select('*'),
-            sb.from('mandat2027_arbitrages_commission').select('*')
+            sb.from('mandat2027_arbitrages_commission').select('*'),
+            sb.from('mandat2027_commune_codes').select('*').order('commune', { ascending: true }),
+            sb.from('mandat2027_commission_codes').select('*').order('thematique', { ascending: true })
         ]);
 
-        const errs = [cfgRes, elusRes, propsRes, soutiensRes, paniersRes, votesCommRes, arbRes]
+        const errs = [cfgRes, elusRes, propsRes, soutiensRes, paniersRes, votesCommRes, arbRes, commCodesRes, commissionCodesRes]
             .map(r => r.error)
             .filter(Boolean);
         if (errs.length > 0) throw normalizeError(errs[0]);
@@ -167,8 +266,48 @@ window.CCMVR_API = (function () {
             soutiens_p1: soutiensRes.data || [],
             paniers_communes: paniersRes.data || [],
             votes_commission: votesCommRes.data || [],
-            arbitrages_commission: arbRes.data || []
+            arbitrages_commission: arbRes.data || [],
+            commune_codes: commCodesRes.data || [],
+            commission_codes: commissionCodesRes.data || []
         };
+    }
+
+    async function updateCommuneCodeAdmin(commune, code) {
+        const sb = getClient();
+        const { data, error } = await sb
+            .from('mandat2027_commune_codes')
+            .update({ code_acces: code.trim().toUpperCase(), updated_at: new Date().toISOString() })
+            .eq('commune', commune)
+            .select()
+            .single();
+        if (error) throw normalizeError(error);
+        return data;
+    }
+
+    async function updateCommissionCodeAdmin(thematique, code) {
+        const sb = getClient();
+        const { data, error } = await sb
+            .from('mandat2027_commission_codes')
+            .update({ code_acces: code.trim().toUpperCase(), updated_at: new Date().toISOString() })
+            .eq('thematique', thematique)
+            .select()
+            .single();
+        if (error) throw normalizeError(error);
+        return data;
+    }
+
+    async function seedTestDataAdmin() {
+        return await callRpc('mandat2027_admin_seed_test_data');
+    }
+
+    async function clearTestDataAdmin() {
+        return await callRpc('mandat2027_admin_clear_test_data');
+    }
+
+    async function resetAllDataAdmin(confirmation) {
+        return await callRpc('mandat2027_admin_reset_all_data', {
+            p_confirmation: confirmation
+        });
     }
 
     async function saveConfigAdmin(fields) {
@@ -249,14 +388,26 @@ window.CCMVR_API = (function () {
         getTerritoryCatalog,
         toggleSoutienP1,
         addProposition,
+        verifyCommuneCode,
+        getCommunePhase2Catalog,
+        setCommuneVote,
+        communeCreateOrMergeAction,
         saveCommuneBasket,
+        verifyCommissionCode,
         getCommissionSession,
         castCommissionVote,
+        commissionSaveArbitrage,
+        commissionCreateOrMergeAction,
         getMySummary,
         signInAdmin,
         signOutAdmin,
         fetchAllAdminData,
         saveConfigAdmin,
+        updateCommuneCodeAdmin,
+        updateCommissionCodeAdmin,
+        seedTestDataAdmin,
+        clearTestDataAdmin,
+        resetAllDataAdmin,
         mergePropositionsAdmin,
         restorePropositionAdmin,
         updatePropositionAdmin,

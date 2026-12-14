@@ -14,11 +14,15 @@ window.CCMVR_ADMIN = (function () {
             soutiens_p1: [],
             paniers_communes: [],
             votes_commission: [],
-            arbitrages_commission: []
+            arbitrages_commission: [],
+            commune_codes: [],
+            commission_codes: []
         },
         enriched: [],
         filtered: [],
-        activeTab: 'pilotage',
+        activeTab: 'synthese',
+        synthStep: 1,
+        synthGroupBy: 'theme',
         rankMode: 'soutiens', // 'soutiens' | 'communes'
         dbSubtab: 'props',
         mergeSelection: new Set(),
@@ -138,12 +142,17 @@ window.CCMVR_ADMIN = (function () {
         try {
             await API.signInAdmin(email, pwd);
             adm.email = email;
+            const isPrimary = email.toLowerCase() === CFG.PRIMARY_ADMIN_EMAIL;
+            const maintBtn = document.querySelector('[data-admin-tab="maintenance"]');
+            if (maintBtn) maintBtn.classList.toggle('hidden', !isPrimary);
+
             document.getElementById('admin-user-email').textContent = email;
             document.getElementById('admin-login-modal').classList.remove('active');
             userEl.value = '';
             pwdEl.value = '';
             document.getElementById('admin-dashboard').classList.add('active');
             await loadData();
+            switchTab('synthese');
         } catch (err) {
             window.CCMVR_APP.showToast(`Connexion refusée : ${err.message}`, 'error');
         } finally {
@@ -156,10 +165,25 @@ window.CCMVR_ADMIN = (function () {
         try {
             adm.raw = await API.fetchAllAdminData();
             enrichData();
+            renderTestBanner();
             populateFilterSelects();
             applyFilters();
         } catch (err) {
             window.CCMVR_APP.showToast(err.message, 'error');
+        }
+    }
+
+    function renderTestBanner() {
+        const banner = document.getElementById('adm-test-banner');
+        const txt = document.getElementById('adm-test-banner-text');
+        if (!banner || !txt) return;
+        const testProps = (adm.raw.propositions || []).filter(p => p.is_test).length;
+        const testElus = (adm.raw.elus || []).filter(e => e.is_test).length;
+        if (testProps > 0 || testElus > 0) {
+            banner.classList.remove('hidden');
+            txt.textContent = `⚠️ Données de test actives : ${testProps} proposition(s) et ${testElus} élu(s) de test dans la base.`;
+        } else {
+            banner.classList.add('hidden');
         }
     }
 
@@ -212,13 +236,18 @@ window.CCMVR_ADMIN = (function () {
     }
 
     function switchTab(tabId) {
+        if (tabId === 'maintenance' && adm.email.toLowerCase() !== CFG.PRIMARY_ADMIN_EMAIL) {
+            tabId = 'synthese';
+        }
         adm.activeTab = tabId;
         if (tabId !== 'commission') stopAdmPoll();
         document.querySelectorAll('[data-admin-tab]').forEach(btn => {
             const active = btn.getAttribute('data-admin-tab') === tabId;
-            btn.className = active
+            const isMaint = btn.getAttribute('data-admin-tab') === 'maintenance';
+            const hiddenCls = (isMaint && adm.email.toLowerCase() !== CFG.PRIMARY_ADMIN_EMAIL) ? ' hidden' : '';
+            btn.className = (active
                 ? 'px-3.5 py-2 rounded-xl bg-indigo-900 text-white text-xs sm:text-sm font-bold shadow-sm whitespace-nowrap'
-                : 'px-3.5 py-2 rounded-xl text-slate-600 hover:bg-slate-200/70 text-xs sm:text-sm font-semibold whitespace-nowrap';
+                : 'px-3.5 py-2 rounded-xl text-slate-600 hover:bg-slate-200/70 text-xs sm:text-sm font-semibold whitespace-nowrap') + hiddenCls;
         });
         document.querySelectorAll('.adm-tab-panel').forEach(p => {
             p.classList.toggle('hidden', p.id !== `adm-panel-${tabId}`);
@@ -228,13 +257,226 @@ window.CCMVR_ADMIN = (function () {
 
     function renderActiveTab() {
         switch (adm.activeTab) {
+            case 'synthese': renderSyntheseDgs(); break;
             case 'pilotage': renderPilotage(); break;
             case 'overview': renderOverview(); break;
             case 'catalogue': renderCatalogue(); break;
             case 'classement': renderClassement(); break;
             case 'commission': renderCommissionConsole(); break;
             case 'charts': renderCharts(); break;
+            case 'maintenance': renderMaintenance(); break;
             default: break;
+        }
+    }
+
+    // --- 0. Synthèse par étape (Vue DGS) ---
+    function renderSyntheseDgs() {
+        const actives = adm.filtered.filter(p => p.statut === 'active');
+        const paniers = adm.raw.paniers_communes || [];
+        const arbs = adm.raw.arbitrages_commission || [];
+
+        const communesAvecIdees = new Set(actives.map(p => p.commune)).size;
+        const communesAvecPanier = new Set(paniers.map(b => b.commune)).size;
+        const top3Commissions = arbs.filter(a => a.retenue_top3).length;
+        const themesAvecTop3 = new Set(arbs.filter(a => a.retenue_top3).map(a => a.thematique)).size;
+
+        document.getElementById('adm-synth-cards').innerHTML = `
+            <div class="p-4 rounded-2xl bg-indigo-50 border-2 border-indigo-200">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-ccmvr_indigo">Étape 1 · Boîte à idées</div>
+                <div class="text-2xl font-extrabold text-slate-900 mt-1">${actives.length} idée(s)</div>
+                <div class="text-xs text-slate-600 mt-1">${communesAvecIdees}/14 communes · ${adm.raw.elus.length} élu(s)</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-amber-50 border-2 border-amber-200">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-amber-800">Étape 2 · Conseils municipaux</div>
+                <div class="text-2xl font-extrabold text-slate-900 mt-1">${paniers.length} choix Top 3</div>
+                <div class="text-xs text-slate-600 mt-1">${communesAvecPanier}/14 communes ont remonté des choix</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-200">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-800">Étape 3 · Commissions EPCI</div>
+                <div class="text-2xl font-extrabold text-slate-900 mt-1">${top3Commissions} action(s) Top 3</div>
+                <div class="text-xs text-slate-600 mt-1">${themesAvecTop3}/12 commissions ont arbitré</div>
+            </div>
+        `;
+
+        document.querySelectorAll('[data-synth-step]').forEach(btn => {
+            const active = Number(btn.getAttribute('data-synth-step')) === adm.synthStep;
+            btn.className = active
+                ? 'px-3.5 py-2 rounded-xl bg-indigo-900 text-white text-xs font-extrabold'
+                : 'px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200';
+        });
+
+        const groupWrap = document.getElementById('adm-synth-group-wrap');
+        groupWrap.classList.toggle('hidden', adm.synthStep === 3);
+        document.getElementById('btn-synth-group-theme').className = adm.synthGroupBy === 'theme'
+            ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-ccmvr_indigo shadow-sm'
+            : 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-500';
+        document.getElementById('btn-synth-group-commune').className = adm.synthGroupBy === 'commune'
+            ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-ccmvr_indigo shadow-sm'
+            : 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-500';
+
+        const container = document.getElementById('adm-synthese-content');
+        const testBadge = p => p.is_test ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[11px] font-bold">🧪 Test</span>' : '';
+
+        if (adm.synthStep === 1) {
+            if (adm.synthGroupBy === 'theme') {
+                const themes = adm.filters.thematique ? [CFG.getThemeById(adm.filters.thematique)] : CFG.THEMATIQUES;
+                container.innerHTML = themes.map(t => {
+                    const list = actives.filter(p => p.thematique === t.id);
+                    if (list.length === 0) return '';
+                    return `
+                        <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <h4 class="font-extrabold text-sm text-ccmvr_indigo">${t.icon} ${escapeHtml(t.label)}</h4>
+                                <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-900">${list.length} idée(s)</span>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                ${list.map(p => `
+                                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="font-extrabold text-indigo-950">${escapeHtml(p.commune)} · ${escapeHtml(p.auteur_nom)}</span>
+                                            ${testBadge(p)}
+                                        </div>
+                                        <div class="font-bold text-sm text-slate-900">${escapeHtml(p.intitule)}</div>
+                                        <div class="text-slate-600 line-clamp-2">${escapeHtml(p.description)}</div>
+                                        <div class="text-[11px] text-slate-500">${escapeHtml(p.cout_investissement)} · ${escapeHtml(p.echeance)}</div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `;
+                }).filter(Boolean).join('') || '<div class="text-center py-8 text-slate-600">Aucune idée enregistrée en Étape 1 pour ce filtre.</div>';
+            } else {
+                const communes = adm.filters.commune ? [adm.filters.commune] : CFG.COMMUNES;
+                container.innerHTML = communes.map(c => {
+                    const list = actives.filter(p => p.commune === c);
+                    if (list.length === 0) return '';
+                    return `
+                        <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <h4 class="font-extrabold text-sm text-ccmvr_indigo">🏛️ ${escapeHtml(c)}</h4>
+                                <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-900">${list.length} idée(s)</span>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                ${list.map(p => {
+                                    const th = CFG.getThemeById(p.thematique);
+                                    return `
+                                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                                            <div class="flex items-center justify-between gap-2">
+                                                <span class="font-bold text-ccmvr_orange">${th.icon} ${escapeHtml(th.shortLabel)} · ${escapeHtml(p.auteur_nom)}</span>
+                                                ${testBadge(p)}
+                                            </div>
+                                            <div class="font-bold text-sm text-slate-900">${escapeHtml(p.intitule)}</div>
+                                            <div class="text-[11px] text-slate-500">${escapeHtml(p.cout_investissement)} · ${escapeHtml(p.echeance)}</div>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    `;
+                }).filter(Boolean).join('') || '<div class="text-center py-8 text-slate-600">Aucune idée enregistrée en Étape 1 pour ce filtre.</div>';
+            }
+        } else if (adm.synthStep === 2) {
+            if (adm.synthGroupBy === 'theme') {
+                const themes = adm.filters.thematique ? [CFG.getThemeById(adm.filters.thematique)] : CFG.THEMATIQUES;
+                container.innerHTML = themes.map(t => {
+                    const picked = actives.filter(p => p.thematique === t.id && p.communesCount > 0)
+                        .sort((a, b) => b.communesCount - a.communesCount || (b.voix_commune_assemblee || 0) - (a.voix_commune_assemblee || 0));
+                    if (picked.length === 0) return '';
+                    return `
+                        <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <h4 class="font-extrabold text-sm text-ccmvr_indigo">${t.icon} ${escapeHtml(t.label)}</h4>
+                                <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900">${picked.length} action(s) choisie(s)</span>
+                            </div>
+                            <div class="space-y-2">
+                                ${picked.map(p => `
+                                    <div class="p-3 rounded-xl bg-amber-50/40 border border-amber-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                        <div>
+                                            <div class="flex flex-wrap items-center gap-1.5 mb-0.5">
+                                                <span class="px-2 py-0.5 rounded-full bg-ccmvr_orange text-white font-extrabold">${escapeHtml(p.commune)}</span>
+                                                ${(p.voix_commune_assemblee !== null && p.voix_commune_assemblee !== undefined) ? `<span class="px-2 py-0.5 rounded-full bg-white border border-amber-300 font-bold">✋ ${p.voix_commune_assemblee} voix</span>` : ''}
+                                                ${testBadge(p)}
+                                            </div>
+                                            <div class="font-bold text-sm text-slate-900">${escapeHtml(p.intitule)}</div>
+                                            <div class="text-slate-600">${escapeHtml(p.communesSoutienList.join(' · '))}</div>
+                                        </div>
+                                        <span class="font-bold text-slate-600 shrink-0">${escapeHtml(p.cout_investissement)}</span>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `;
+                }).filter(Boolean).join('') || '<div class="text-center py-8 text-slate-600">Aucun Top 3 communal enregistré pour le moment.</div>';
+            } else {
+                const communes = adm.filters.commune ? [adm.filters.commune] : CFG.COMMUNES;
+                container.innerHTML = communes.map(c => {
+                    const cPaniers = paniers.filter(b => b.commune === c && (!adm.filters.thematique || b.thematique === adm.filters.thematique));
+                    if (cPaniers.length === 0) return '';
+                    return `
+                        <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <h4 class="font-extrabold text-sm text-ccmvr_indigo">🏛️ ${escapeHtml(c)}</h4>
+                                <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900">${cPaniers.length} choix Top 3</span>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+                                ${cPaniers.map(b => {
+                                    const p = adm.enriched.find(x => x.id === b.proposition_id);
+                                    const th = CFG.getThemeById(b.thematique);
+                                    return `
+                                        <div class="p-3 rounded-xl bg-amber-50/40 border border-amber-200 text-xs space-y-1">
+                                            <div class="flex items-center justify-between">
+                                                <span class="font-bold text-indigo-900">${th.icon} ${escapeHtml(th.shortLabel)}</span>
+                                                <span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 font-extrabold">#${b.rang}</span>
+                                            </div>
+                                            <div class="font-bold text-slate-900">${escapeHtml(p ? p.intitule : '(Supprimée)')}</div>
+                                            ${p && p.voix_commune_assemblee !== null && p.voix_commune_assemblee !== undefined ? `<div class="text-[11px] font-bold text-amber-900">✋ ${p.voix_commune_assemblee} voix en conseil</div>` : ''}
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    `;
+                }).filter(Boolean).join('') || '<div class="text-center py-8 text-slate-600">Aucun Top 3 communal enregistré pour le moment.</div>';
+            }
+        } else {
+            const themes = adm.filters.thematique ? [CFG.getThemeById(adm.filters.thematique)] : CFG.THEMATIQUES;
+            container.innerHTML = themes.map(t => {
+                const top3 = actives.filter(p => p.thematique === t.id && p.arbitrage && p.arbitrage.retenue_top3);
+                const candidatesCount = actives.filter(p => p.thematique === t.id && (p.communesCount > 0 || Number(p.origine_phase) === 3)).length;
+                return `
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <h4 class="font-extrabold text-sm text-ccmvr_indigo">${t.icon} ${escapeHtml(t.label)}</h4>
+                            <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${top3.length > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}">
+                                ${top3.length}/3 retenue(s) · ${candidatesCount} candidate(s)
+                            </span>
+                        </div>
+                        ${top3.length === 0
+                            ? '<div class="text-xs text-slate-500 italic">Top 3 commission non encore arrêté.</div>'
+                            : `<div class="space-y-2">${top3.map((p, idx) => {
+                                const arb = p.arbitrage || {};
+                                const pour = arb.voix_pour_manuel ?? p.smartVotes.pour;
+                                const contre = arb.voix_contre_manuel ?? p.smartVotes.contre;
+                                return `
+                                    <div class="p-3 rounded-xl bg-emerald-50/50 border border-emerald-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                        <div>
+                                            <div class="flex flex-wrap items-center gap-1.5 mb-0.5">
+                                                <span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white font-extrabold">Top #${idx + 1}</span>
+                                                ${arb.decision ? `<span class="px-2 py-0.5 rounded-full bg-white border border-emerald-300 font-bold">${escapeHtml(arb.decision)}</span>` : ''}
+                                                ${arb.est_competence ? `<span class="text-slate-600">Compétence : <strong>${escapeHtml(arb.est_competence)}</strong></span>` : ''}
+                                                ${arb.coherent_financier ? `<span class="text-slate-600">· Finances : <strong>${escapeHtml(arb.coherent_financier)}</strong></span>` : ''}
+                                                ${testBadge(p)}
+                                            </div>
+                                            <div class="font-bold text-sm text-slate-900">${escapeHtml(p.intitule)}</div>
+                                        </div>
+                                        <div class="font-bold text-emerald-800 shrink-0">👍 ${pour} / 👎 ${contre}</div>
+                                    </div>
+                                `;
+                            }).join('')}</div>`
+                        }
+                    </div>
+                `;
+            }).join('');
         }
     }
 
@@ -300,6 +542,107 @@ window.CCMVR_ADMIN = (function () {
                 }
             });
         });
+
+        renderCodesTables();
+    }
+
+    function renderCodesTables() {
+        const commBody = document.getElementById('adm-commune-codes-body');
+        if (commBody) {
+            const codesMap = {};
+            (adm.raw.commune_codes || []).forEach(c => { codesMap[c.commune] = c.code_acces; });
+            commBody.innerHTML = CFG.COMMUNES.map(c => `
+                <tr class="border-b border-slate-100">
+                    <td class="py-1.5 pr-2 font-bold text-slate-800">${escapeHtml(c)}</td>
+                    <td class="py-1.5 pr-2">
+                        <input type="text" data-commune-code-inp="${escapeHtml(c)}" value="${escapeHtml(codesMap[c] || '')}"
+                            class="w-full px-2 py-1 rounded border border-slate-200 font-mono font-bold uppercase text-xs">
+                    </td>
+                    <td class="py-1.5 text-right whitespace-nowrap space-x-1">
+                        <button type="button" data-copy-code="${escapeHtml(codesMap[c] || '')}" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 font-semibold">Copier</button>
+                        <button type="button" data-save-commune-code="${escapeHtml(c)}" class="px-2 py-1 rounded bg-indigo-900 text-white font-bold">OK</button>
+                    </td>
+                </tr>
+            `).join('');
+
+            commBody.querySelectorAll('[data-save-commune-code]').forEach(btn => btn.addEventListener('click', async () => {
+                const c = btn.getAttribute('data-save-commune-code');
+                const inp = commBody.querySelector(`[data-commune-code-inp="${CSS.escape(c)}"]`);
+                if (!inp || !inp.value.trim()) return;
+                try {
+                    await API.updateCommuneCodeAdmin(c, inp.value);
+                    window.CCMVR_APP.showToast(`Code de ${c} mis à jour.`, 'success');
+                    await loadData();
+                } catch (err) {
+                    window.CCMVR_APP.showToast(err.message, 'error');
+                }
+            }));
+        }
+
+        const commiBody = document.getElementById('adm-commission-codes-body');
+        if (commiBody) {
+            const codesMap = {};
+            (adm.raw.commission_codes || []).forEach(c => { codesMap[c.thematique] = c.code_acces; });
+            commiBody.innerHTML = CFG.THEMATIQUES.map(t => `
+                <tr class="border-b border-slate-100">
+                    <td class="py-1.5 pr-2 font-bold text-slate-800">${t.icon} ${escapeHtml(t.shortLabel)}</td>
+                    <td class="py-1.5 pr-2">
+                        <input type="text" data-commission-code-inp="${escapeHtml(t.id)}" value="${escapeHtml(codesMap[t.id] || '')}"
+                            class="w-full px-2 py-1 rounded border border-slate-200 font-mono font-bold uppercase text-xs">
+                    </td>
+                    <td class="py-1.5 text-right whitespace-nowrap space-x-1">
+                        <button type="button" data-copy-code="${escapeHtml(codesMap[t.id] || '')}" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 font-semibold">Copier</button>
+                        <button type="button" data-save-commission-code="${escapeHtml(t.id)}" class="px-2 py-1 rounded bg-indigo-900 text-white font-bold">OK</button>
+                    </td>
+                </tr>
+            `).join('');
+
+            commiBody.querySelectorAll('[data-save-commission-code]').forEach(btn => btn.addEventListener('click', async () => {
+                const th = btn.getAttribute('data-save-commission-code');
+                const inp = commiBody.querySelector(`[data-commission-code-inp="${CSS.escape(th)}"]`);
+                if (!inp || !inp.value.trim()) return;
+                try {
+                    await API.updateCommissionCodeAdmin(th, inp.value);
+                    window.CCMVR_APP.showToast('Code de commission mis à jour.', 'success');
+                    await loadData();
+                } catch (err) {
+                    window.CCMVR_APP.showToast(err.message, 'error');
+                }
+            }));
+        }
+
+        document.querySelectorAll('[data-copy-code]').forEach(btn => btn.addEventListener('click', () => {
+            const val = btn.getAttribute('data-copy-code');
+            if (!val) return;
+            navigator.clipboard?.writeText(val);
+            window.CCMVR_APP.showToast(`Code copié : ${val}`, 'info');
+        }));
+    }
+
+    function renderMaintenance() {
+        const elus = adm.raw.elus || [];
+        const props = adm.raw.propositions || [];
+        const paniers = adm.raw.paniers_communes || [];
+        const arbs = adm.raw.arbitrages_commission || [];
+
+        const testElus = elus.filter(x => x.is_test).length;
+        const realElus = elus.length - testElus;
+        const testProps = props.filter(x => x.is_test).length;
+        const realProps = props.length - testProps;
+        const testPaniers = paniers.filter(x => x.is_test).length;
+        const realPaniers = paniers.length - testPaniers;
+        const testArbs = arbs.filter(x => x.is_test).length;
+        const realArbs = arbs.length - testArbs;
+
+        const statsEl = document.getElementById('adm-maint-stats');
+        if (statsEl) {
+            statsEl.innerHTML = `
+                <div class="p-4 rounded-2xl bg-white border border-slate-200"><div class="text-xs font-bold text-slate-500 uppercase">Élus</div><div class="text-xl font-extrabold text-slate-900 mt-1">${realElus} réel(s) · <span class="text-amber-700">${testElus} test</span></div></div>
+                <div class="p-4 rounded-2xl bg-white border border-slate-200"><div class="text-xs font-bold text-slate-500 uppercase">Propositions</div><div class="text-xl font-extrabold text-slate-900 mt-1">${realProps} réelle(s) · <span class="text-amber-700">${testProps} test</span></div></div>
+                <div class="p-4 rounded-2xl bg-white border border-slate-200"><div class="text-xs font-bold text-slate-500 uppercase">Paniers (Étape 2)</div><div class="text-xl font-extrabold text-slate-900 mt-1">${realPaniers} réel(s) · <span class="text-amber-700">${testPaniers} test</span></div></div>
+                <div class="p-4 rounded-2xl bg-white border border-slate-200"><div class="text-xs font-bold text-slate-500 uppercase">Arbitrages (Étape 3)</div><div class="text-xl font-extrabold text-slate-900 mt-1">${realArbs} réel(s) · <span class="text-amber-700">${testArbs} test</span></div></div>
+            `;
+        }
     }
 
     // --- 2. Vue d'ensemble : KPIs + Carte Choroplèthe + Matrice 14×12 ---
@@ -485,6 +828,7 @@ window.CCMVR_ADMIN = (function () {
                     <td class="py-2.5 px-2 text-xs text-slate-700">${escapeHtml(p.auteur_nom)}</td>
                     <td class="py-2.5 px-2 text-sm font-bold text-slate-900 max-w-xs">
                         ${escapeHtml(p.intitule)}
+                        ${p.is_test ? '<span class="ml-1 text-[11px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">🧪 Test</span>' : ''}
                         ${isMerged ? '<span class="ml-1 text-xs px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">Fusionnée</span>' : ''}
                     </td>
                     <td class="py-2.5 px-2 text-xs font-extrabold text-center">
@@ -598,7 +942,7 @@ window.CCMVR_ADMIN = (function () {
                                             </span>
                                             <span class="text-xs text-slate-500">Origine : ${escapeHtml(p.commune)} (${escapeHtml(p.auteur_nom)})</span>
                                         </div>
-                                        <div class="font-bold text-slate-900">${escapeHtml(p.intitule)}</div>
+                                        <div class="font-bold text-slate-900">${escapeHtml(p.intitule)} ${p.is_test ? '<span class="ml-1 text-[11px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">🧪 Test</span>' : ''}</div>
                                         ${p.communesSoutienList.length ? `<div class="text-xs text-indigo-900 mt-1">Paniers : ${escapeHtml(p.communesSoutienList.join(' · '))}</div>` : ''}
                                     </div>
                                     <span class="text-xs font-bold text-slate-600 shrink-0">${escapeHtml(p.cout_investissement)}</span>
@@ -660,6 +1004,7 @@ window.CCMVR_ADMIN = (function () {
     }
 
     function renderAdminBasketModal() {
+        const c = document.getElementById('adm-basket-commune').value;
         const t = document.getElementById('adm-basket-theme').value;
         document.getElementById('adm-basket-count').textContent = adm.adminBasketIds.length;
         const selEl = document.getElementById('adm-basket-selected');
@@ -697,8 +1042,8 @@ window.CCMVR_ADMIN = (function () {
         }
 
         const actives = adm.enriched
-            .filter(p => p.thematique === t && p.statut === 'active')
-            .sort((a, b) => b.communesCount - a.communesCount || a.intitule.localeCompare(b.intitule));
+            .filter(p => p.commune === c && p.thematique === t && p.statut === 'active')
+            .sort((a, b) => (b.voix_commune_assemblee || 0) - (a.voix_commune_assemblee || 0) || a.intitule.localeCompare(b.intitule));
         const catEl = document.getElementById('adm-basket-catalog');
         catEl.innerHTML = actives.map(p => {
             const inB = adm.adminBasketIds.includes(p.id);
@@ -770,7 +1115,7 @@ window.CCMVR_ADMIN = (function () {
         }
 
         const items = adm.enriched
-            .filter(p => p.thematique === themeId && p.statut === 'active')
+            .filter(p => p.thematique === themeId && p.statut === 'active' && (p.communesCount > 0 || Number(p.origine_phase) === 3))
             .sort((a, b) => b.communesCount - a.communesCount || b.rang1Count - a.rang1Count || b.soutiensCount - a.soutiensCount);
 
         const top3Selected = items.filter(p => p.arbitrage && p.arbitrage.retenue_top3).length;
@@ -1401,6 +1746,69 @@ window.CCMVR_ADMIN = (function () {
         document.getElementById('btn-exp-paniers').addEventListener('click', exportPaniersCsv);
         document.getElementById('btn-exp-matrix').addEventListener('click', exportMatrixCsv);
         document.getElementById('btn-exp-dossier-top3').addEventListener('click', printCommissionDossierTop3);
+
+        // Synthèse DGS
+        document.querySelectorAll('[data-synth-step]').forEach(btn => btn.addEventListener('click', () => {
+            adm.synthStep = Number(btn.getAttribute('data-synth-step'));
+            renderSyntheseDgs();
+        }));
+        document.getElementById('btn-synth-group-theme').addEventListener('click', () => {
+            adm.synthGroupBy = 'theme';
+            renderSyntheseDgs();
+        });
+        document.getElementById('btn-synth-group-commune').addEventListener('click', () => {
+            adm.synthGroupBy = 'commune';
+            renderSyntheseDgs();
+        });
+
+        // Maintenance & Données de test (exclusif admin@ccmvr.fr)
+        document.getElementById('btn-maint-seed-test').addEventListener('click', async () => {
+            const btn = document.getElementById('btn-maint-seed-test');
+            const prev = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = 'Injection en cours...';
+            try {
+                const res = await API.seedTestDataAdmin();
+                window.CCMVR_APP.showToast(`Jeu de test injecté : ${res.propositions_created} idées, ${res.paniers_created} choix communaux, ${res.arbitrages_created} arbitrages !`, 'success');
+                await loadData();
+            } catch (err) {
+                window.CCMVR_APP.showToast(err.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = prev;
+            }
+        });
+        document.getElementById('btn-maint-clear-test').addEventListener('click', async () => {
+            if (!confirm('Supprimer toutes les données de test (is_test) ? Les données réelles saisies en dehors des tests seront conservées.')) return;
+            try {
+                const res = await API.clearTestDataAdmin();
+                window.CCMVR_APP.showToast(`Données de test supprimées (${res.deleted_propositions} idées, ${res.deleted_elus} élus). Données réelles conservées.`, 'success');
+                await loadData();
+            } catch (err) {
+                window.CCMVR_APP.showToast(err.message, 'error');
+            }
+        });
+        document.getElementById('btn-maint-open-reset').addEventListener('click', () => {
+            document.getElementById('adm-reset-confirm-input').value = '';
+            document.getElementById('admin-reset-modal').classList.add('active');
+        });
+        document.getElementById('btn-close-reset-modal').addEventListener('click', () => document.getElementById('admin-reset-modal').classList.remove('active'));
+        document.getElementById('btn-cancel-reset-modal').addEventListener('click', () => document.getElementById('admin-reset-modal').classList.remove('active'));
+        document.getElementById('btn-maint-confirm-reset').addEventListener('click', async () => {
+            const conf = document.getElementById('adm-reset-confirm-input').value.trim();
+            if (conf !== 'REINITIALISER') {
+                window.CCMVR_APP.showToast('Tapez exactement REINITIALISER pour confirmer.', 'warning');
+                return;
+            }
+            try {
+                await API.resetAllDataAdmin(conf);
+                document.getElementById('admin-reset-modal').classList.remove('active');
+                window.CCMVR_APP.showToast('Base Plan-guide réinitialisée (test + réel).', 'info');
+                await loadData();
+            } catch (err) {
+                window.CCMVR_APP.showToast(err.message, 'error');
+            }
+        });
     }
 
     return { init };
