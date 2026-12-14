@@ -829,7 +829,8 @@ BEGIN
     ) t;
 
     RETURN jsonb_build_object(
-        'live_open', COALESCE(v_cfg.commission_live_open, false) AND v_cfg.commission_live_theme = v_theme,
+        'phase', v_phase,
+        'live_open', (v_phase = 3) AND COALESCE(v_cfg.commission_live_open, false) AND v_cfg.commission_live_theme = v_theme,
         'live_theme', v_cfg.commission_live_theme,
         'items', v_items
     );
@@ -1642,9 +1643,11 @@ AS $$
 DECLARE
     v_cfg public.mandat2027_config%ROWTYPE;
     v_theme text := trim(coalesce(p_thematique, ''));
+    v_phase integer;
     v_items jsonb;
 BEGIN
-    IF public.mandat2027_resolve_phase(v_theme) <> 3 THEN
+    v_phase := public.mandat2027_resolve_phase(v_theme);
+    IF v_phase NOT IN (3, 4) THEN
         RAISE EXCEPTION 'La séance de commission EPCI (Étape 3) n''est pas encore ouverte pour cette thématique.';
     END IF;
 
@@ -1733,7 +1736,8 @@ BEGIN
     ) t;
 
     RETURN jsonb_build_object(
-        'live_open', COALESCE(v_cfg.commission_live_open, false) AND v_cfg.commission_live_theme = v_theme,
+        'phase', v_phase,
+        'live_open', (v_phase = 3) AND COALESCE(v_cfg.commission_live_open, false) AND v_cfg.commission_live_theme = v_theme,
         'live_theme', v_cfg.commission_live_theme,
         'items', v_items
     );
@@ -2596,6 +2600,89 @@ $$;
 
 GRANT EXECUTE ON FUNCTION public.mandat2027_update_my_proposition(text, text, uuid, uuid, text, text, text, text, text[], text, text, text, text[], text, text, text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mandat2027_delete_my_proposition(text, text, uuid, uuid) TO anon, authenticated;
+
+-- 5.9 Phase 4 : Arbitrage Techniciens (clôture des votes commission)
+ALTER TABLE public.mandat2027_config DROP CONSTRAINT IF EXISTS mandat2027_config_phase_globale_check;
+ALTER TABLE public.mandat2027_config ADD CONSTRAINT mandat2027_config_phase_globale_check CHECK (phase_globale BETWEEN 1 AND 4);
+ALTER TABLE public.mandat2027_config ADD COLUMN IF NOT EXISTS date_debut_phase4 timestamptz;
+
+CREATE OR REPLACE FUNCTION public.mandat2027_resolve_phase(p_thematique text)
+RETURNS integer
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_cfg public.mandat2027_config%ROWTYPE;
+    v_override text;
+    v_phase integer;
+BEGIN
+    SELECT * INTO v_cfg FROM public.mandat2027_config WHERE id = 'global';
+    IF NOT FOUND THEN
+        RETURN 1;
+    END IF;
+
+    IF p_thematique IS NOT NULL AND v_cfg.phase_overrides ? p_thematique THEN
+        v_override := v_cfg.phase_overrides ->> p_thematique;
+        IF v_override IN ('1', '2', '3', '4') THEN
+            RETURN v_override::integer;
+        END IF;
+    END IF;
+
+    IF v_cfg.mode_pilotage = 'dates' THEN
+        v_phase := 1;
+        IF v_cfg.date_debut_phase2 IS NOT NULL AND now() >= v_cfg.date_debut_phase2 THEN
+            v_phase := 2;
+        END IF;
+        IF v_cfg.date_debut_phase3 IS NOT NULL AND now() >= v_cfg.date_debut_phase3 THEN
+            v_phase := 3;
+        END IF;
+        IF v_cfg.date_debut_phase4 IS NOT NULL AND now() >= v_cfg.date_debut_phase4 THEN
+            v_phase := 4;
+        END IF;
+        RETURN v_phase;
+    END IF;
+
+    RETURN COALESCE(v_cfg.phase_globale, 1);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.mandat2027_get_phases_state()
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_cfg public.mandat2027_config%ROWTYPE;
+    v_themes text[] := ARRAY[
+        'eau_assainissement', 'environnement_energie', 'enfance_jeunesse_solidarite',
+        'sport_culture', 'mobilite', 'economie', 'tourisme', 'gemapi',
+        'batiment_travaux', 'dechets', 'cooperation_mutualisation', 'logement_pvd'
+    ];
+    v_th text;
+    v_eff jsonb := '{}'::jsonb;
+BEGIN
+    SELECT * INTO v_cfg FROM public.mandat2027_config WHERE id = 'global';
+    FOREACH v_th IN ARRAY v_themes LOOP
+        v_eff := v_eff || jsonb_build_object(v_th, public.mandat2027_resolve_phase(v_th));
+    END LOOP;
+
+    RETURN jsonb_build_object(
+        'mode_pilotage', COALESCE(v_cfg.mode_pilotage, 'manuel'),
+        'phase_globale', COALESCE(v_cfg.phase_globale, 1),
+        'date_debut_phase2', v_cfg.date_debut_phase2,
+        'date_debut_phase3', v_cfg.date_debut_phase3,
+        'date_debut_phase4', v_cfg.date_debut_phase4,
+        'phase_overrides', COALESCE(v_cfg.phase_overrides, '{}'::jsonb),
+        'commission_live_theme', v_cfg.commission_live_theme,
+        'commission_live_open', COALESCE(v_cfg.commission_live_open, false),
+        'effective_phases', v_eff
+    );
+END;
+$$;
 GRANT EXECUTE ON FUNCTION public.mandat2027_commission_create_or_merge_action(text, text, uuid, text, text, text, text, text[], text, text, text, text[], text, text, text, integer, uuid[]) TO anon, authenticated;
 
 REVOKE ALL ON FUNCTION public.mandat2027_admin_clear_test_data() FROM PUBLIC;

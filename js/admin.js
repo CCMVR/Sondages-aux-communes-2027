@@ -50,12 +50,13 @@ window.CCMVR_ADMIN = (function () {
     function resolveEffectivePhase(themeId) {
         const c = adm.raw.config || {};
         const ov = (c.phase_overrides || {})[themeId];
-        if (ov && [1, 2, 3].includes(Number(ov))) return Number(ov);
+        if (ov && [1, 2, 3, 4].includes(Number(ov))) return Number(ov);
         if (c.mode_pilotage === 'dates') {
             const now = Date.now();
             let p = 1;
             if (c.date_debut_phase2 && now >= new Date(c.date_debut_phase2).getTime()) p = 2;
             if (c.date_debut_phase3 && now >= new Date(c.date_debut_phase3).getTime()) p = 3;
+            if (c.date_debut_phase4 && now >= new Date(c.date_debut_phase4).getTime()) p = 4;
             return p;
         }
         return Number(c.phase_globale || 1);
@@ -222,6 +223,10 @@ window.CCMVR_ADMIN = (function () {
             commSel.innerHTML = CFG.THEMATIQUES.map(t => `<option value="${escapeHtml(t.id)}">${t.icon} ${escapeHtml(t.label)}</option>`).join('');
             if (adm.raw.config.commission_live_theme) commSel.value = adm.raw.config.commission_live_theme;
         }
+        const techSel = document.getElementById('adm-tech-theme-select');
+        if (techSel && !techSel.options.length) {
+            techSel.innerHTML = CFG.THEMATIQUES.map(t => `<option value="${escapeHtml(t.id)}">${t.icon} ${escapeHtml(t.label)}</option>`).join('');
+        }
         const radarSel = document.getElementById('adm-radar-commune');
         if (radarSel && !radarSel.options.length) {
             radarSel.innerHTML = CFG.COMMUNES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
@@ -263,6 +268,7 @@ window.CCMVR_ADMIN = (function () {
             case 'catalogue': renderCatalogue(); break;
             case 'classement': renderClassement(); break;
             case 'commission': renderCommissionConsole(); break;
+            case 'techniciens': renderTechniciensPanel(); break;
             case 'charts': renderCharts(); break;
             case 'maintenance': renderMaintenance(); break;
             default: break;
@@ -279,6 +285,8 @@ window.CCMVR_ADMIN = (function () {
         const communesAvecPanier = new Set(paniers.map(b => b.commune)).size;
         const top3Commissions = arbs.filter(a => a.retenue_top3).length;
         const themesAvecTop3 = new Set(arbs.filter(a => a.retenue_top3).map(a => a.thematique)).size;
+        const techArbitrees = arbs.filter(a => a.decision || a.est_competence || a.coherent_financier).length;
+        const themesClosP4 = CFG.THEMATIQUES.filter(t => resolveEffectivePhase(t.id) === 4).length;
 
         document.getElementById('adm-synth-cards').innerHTML = `
             <div class="p-4 rounded-2xl bg-indigo-50 border-2 border-indigo-200">
@@ -296,6 +304,11 @@ window.CCMVR_ADMIN = (function () {
                 <div class="text-2xl font-extrabold text-slate-900 mt-1">${top3Commissions} action(s) Top 3</div>
                 <div class="text-xs text-slate-600 mt-1">${themesAvecTop3}/12 commissions ont arbitré</div>
             </div>
+            <div class="p-4 rounded-2xl bg-sky-50 border-2 border-sky-200">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-sky-800">Étape 4 · Techniciens</div>
+                <div class="text-2xl font-extrabold text-slate-900 mt-1">${techArbitrees} analysée(s)</div>
+                <div class="text-xs text-slate-600 mt-1">${themesClosP4}/12 commissions closes (Ét. 4)</div>
+            </div>
         `;
 
         document.querySelectorAll('[data-synth-step]').forEach(btn => {
@@ -306,7 +319,7 @@ window.CCMVR_ADMIN = (function () {
         });
 
         const groupWrap = document.getElementById('adm-synth-group-wrap');
-        groupWrap.classList.toggle('hidden', adm.synthStep === 3);
+        groupWrap.classList.toggle('hidden', adm.synthStep >= 3);
         document.getElementById('btn-synth-group-theme').className = adm.synthGroupBy === 'theme'
             ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-ccmvr_indigo shadow-sm'
             : 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-500';
@@ -438,10 +451,11 @@ window.CCMVR_ADMIN = (function () {
                     `;
                 }).filter(Boolean).join('') || '<div class="text-center py-8 text-slate-600">Aucun Top 3 communal enregistré pour le moment.</div>';
             }
-        } else {
+        } else if (adm.synthStep === 3) {
             const themes = adm.filters.thematique ? [CFG.getThemeById(adm.filters.thematique)] : CFG.THEMATIQUES;
             container.innerHTML = themes.map(t => {
-                const top3 = actives.filter(p => p.thematique === t.id && p.arbitrage && p.arbitrage.retenue_top3);
+                const top3 = actives.filter(p => p.thematique === t.id && p.arbitrage && p.arbitrage.retenue_top3)
+                    .sort((a, b) => Number(a.arbitrage.rang_commission || 99) - Number(b.arbitrage.rang_commission || 99));
                 const candidatesCount = actives.filter(p => p.thematique === t.id && (p.communesCount > 0 || Number(p.origine_phase) === 3)).length;
                 return `
                     <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5">
@@ -462,14 +476,47 @@ window.CCMVR_ADMIN = (function () {
                                         <div>
                                             <div class="flex flex-wrap items-center gap-1.5 mb-0.5">
                                                 <span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white font-extrabold">Top #${idx + 1}</span>
-                                                ${arb.decision ? `<span class="px-2 py-0.5 rounded-full bg-white border border-emerald-300 font-bold">${escapeHtml(arb.decision)}</span>` : ''}
-                                                ${arb.est_competence ? `<span class="text-slate-600">Compétence : <strong>${escapeHtml(arb.est_competence)}</strong></span>` : ''}
-                                                ${arb.coherent_financier ? `<span class="text-slate-600">· Finances : <strong>${escapeHtml(arb.coherent_financier)}</strong></span>` : ''}
                                                 ${testBadge(p)}
                                             </div>
                                             <div class="font-bold text-sm text-slate-900">${escapeHtml(p.intitule)}</div>
                                         </div>
                                         <div class="font-bold text-emerald-800 shrink-0">👍 ${pour} / 👎 ${contre}</div>
+                                    </div>
+                                `;
+                            }).join('')}</div>`
+                        }
+                    </div>
+                `;
+            }).join('');
+        } else {
+            const themes = adm.filters.thematique ? [CFG.getThemeById(adm.filters.thematique)] : CFG.THEMATIQUES;
+            container.innerHTML = themes.map(t => {
+                const eff = resolveEffectivePhase(t.id);
+                const top3 = actives.filter(p => p.thematique === t.id && p.arbitrage && p.arbitrage.retenue_top3)
+                    .sort((a, b) => Number(a.arbitrage.rang_commission || 99) - Number(b.arbitrage.rang_commission || 99));
+                return `
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <h4 class="font-extrabold text-sm text-ccmvr_indigo">${t.icon} ${escapeHtml(t.label)}</h4>
+                            <span class="text-xs font-bold px-2.5 py-0.5 rounded-full border ${CFG.PHASES_META[eff].badgeClass}">
+                                ${eff === 4 ? '🔒 Votes clos · Étape 4' : `En ${CFG.PHASES_META[eff].short}`}
+                            </span>
+                        </div>
+                        ${top3.length === 0
+                            ? '<div class="text-xs text-slate-500 italic">Aucune action Top 3 à instruire pour le moment.</div>'
+                            : `<div class="space-y-2">${top3.map((p, idx) => {
+                                const arb = p.arbitrage || {};
+                                return `
+                                    <div class="p-3 rounded-xl bg-sky-50/50 border border-sky-200 text-xs space-y-1">
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <span class="px-2 py-0.5 rounded-full bg-sky-700 text-white font-extrabold">Top #${idx + 1}</span>
+                                            ${arb.decision ? `<span class="px-2 py-0.5 rounded-full bg-white border border-sky-300 font-bold text-sky-900">${escapeHtml(arb.decision)}</span>` : '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">En attente d’arbitrage technique</span>'}
+                                            ${arb.est_competence ? `<span class="text-slate-700">Compétence EPCI : <strong>${escapeHtml(arb.est_competence)}</strong></span>` : ''}
+                                            ${arb.coherent_financier ? `<span class="text-slate-700">· Finances : <strong>${escapeHtml(arb.coherent_financier)}</strong></span>` : ''}
+                                            ${testBadge(p)}
+                                        </div>
+                                        <div class="font-bold text-sm text-slate-900">${escapeHtml(p.intitule)}</div>
+                                        ${arb.commentaire ? `<div class="text-slate-600 italic">💬 ${escapeHtml(arb.commentaire)}</div>` : ''}
                                     </div>
                                 `;
                             }).join('')}</div>`
@@ -495,10 +542,11 @@ window.CCMVR_ADMIN = (function () {
         document.getElementById('adm-mode-manuel').className = `px-4 py-2 rounded-xl text-xs font-bold ${!isDates ? 'bg-indigo-900 text-white' : 'bg-slate-100 text-slate-700'}`;
         document.getElementById('adm-mode-dates').className = `px-4 py-2 rounded-xl text-xs font-bold ${isDates ? 'bg-indigo-900 text-white' : 'bg-slate-100 text-slate-700'}`;
 
-        [1, 2, 3].forEach(n => {
+        [1, 2, 3, 4].forEach(n => {
             const btn = document.getElementById(`adm-global-p${n}`);
+            if (!btn) return;
             const active = !isDates && Number(cfg.phase_globale || 1) === n;
-            btn.className = `px-4 py-2.5 rounded-xl text-xs font-extrabold border-2 transition-all ${active ? 'bg-amber-400 border-amber-500 text-slate-900 shadow-sm' : 'bg-white border-slate-200 text-slate-700 hover:border-indigo-400'}`;
+            btn.className = `px-3 py-2.5 rounded-xl text-xs font-extrabold border-2 transition-all ${active ? 'bg-amber-400 border-amber-500 text-slate-900 shadow-sm' : 'bg-white border-slate-200 text-slate-700 hover:border-indigo-400'}`;
         });
 
         document.getElementById('adm-date-p2').value = toLocalInputVal(cfg.date_debut_phase2);
@@ -521,6 +569,7 @@ window.CCMVR_ADMIN = (function () {
                             <option value="1" ${ovVal === '1' ? 'selected' : ''}>Forcer Étape 1 (Idées)</option>
                             <option value="2" ${ovVal === '2' ? 'selected' : ''}>Forcer Étape 2 (Paniers)</option>
                             <option value="3" ${ovVal === '3' ? 'selected' : ''}>Forcer Étape 3 (Commission)</option>
+                            <option value="4" ${ovVal === '4' ? 'selected' : ''}>Forcer Étape 4 (Techniciens · clos)</option>
                         </select>
                     </td>
                 </tr>
@@ -1169,55 +1218,10 @@ window.CCMVR_ADMIN = (function () {
                                 <input type="number" min="0" placeholder="Pour" data-arb-pour="${escapeHtml(p.id)}" value="${arb.voix_pour_manuel ?? ''}" class="w-16 px-2 py-1 rounded border border-slate-300">
                                 <input type="number" min="0" placeholder="Contre" data-arb-contre="${escapeHtml(p.id)}" value="${arb.voix_contre_manuel ?? ''}" class="w-16 px-2 py-1 rounded border border-slate-300">
                                 <input type="number" min="0" placeholder="Abst." data-arb-abst="${escapeHtml(p.id)}" value="${arb.voix_abstention_manuel ?? ''}" class="w-16 px-2 py-1 rounded border border-slate-300">
+                                <button type="button" data-save-arb="${escapeHtml(p.id)}" class="px-3 py-1.5 rounded-lg bg-indigo-900 text-white font-bold ml-auto">
+                                    💾 Enregistrer les voix
+                                </button>
                             </div>
-                        </div>
-
-                        <!-- Grille d'analyse Slide 35 -->
-                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 pt-2 border-t border-slate-100 text-xs">
-                            <div>
-                                <label class="block font-bold text-slate-500 mb-1">1. Compétence CCMVR ?</label>
-                                <select data-arb-comp="${escapeHtml(p.id)}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white">
-                                    <option value="">--</option>
-                                    <option value="Oui" ${arb.est_competence === 'Oui' ? 'selected' : ''}>Oui</option>
-                                    <option value="Non" ${arb.est_competence === 'Non' ? 'selected' : ''}>Non</option>
-                                    <option value="À vérifier" ${arb.est_competence === 'À vérifier' ? 'selected' : ''}>À vérifier</option>
-                                </select>
-                            </div>
-                            <div class="sm:col-span-2">
-                                <label class="block font-bold text-slate-500 mb-1">2. Enjeux servis</label>
-                                <div class="flex flex-wrap gap-1.5">
-                                    ${CFG.ENJEUX_CCMVR.map(ej => {
-                                        const active = (arb.enjeux_servis || []).includes(ej);
-                                        return `<label class="inline-flex items-center gap-1 px-2 py-1 rounded-full border ${active ? 'bg-indigo-900 text-white border-indigo-900' : 'bg-white border-slate-200'} cursor-pointer">
-                                            <input type="checkbox" data-arb-enjeu="${escapeHtml(p.id)}" value="${escapeHtml(ej)}" ${active ? 'checked' : ''} class="hidden">
-                                            <span>${escapeHtml(ej)}</span>
-                                        </label>`;
-                                    }).join('')}
-                                </div>
-                            </div>
-                            <div>
-                                <label class="block font-bold text-slate-500 mb-1">3. Cohérent financièrement ?</label>
-                                <select data-arb-fin="${escapeHtml(p.id)}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white">
-                                    <option value="">--</option>
-                                    <option value="Oui" ${arb.coherent_financier === 'Oui' ? 'selected' : ''}>Oui</option>
-                                    <option value="À redimensionner" ${arb.coherent_financier === 'À redimensionner' ? 'selected' : ''}>À redimensionner</option>
-                                    <option value="Non" ${arb.coherent_financier === 'Non' ? 'selected' : ''}>Non</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label class="block font-bold text-slate-500 mb-1">Décision commission</label>
-                                <select data-arb-dec="${escapeHtml(p.id)}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white">
-                                    <option value="">--</option>
-                                    ${CFG.DECISIONS_COMMISSION.map(d => `<option value="${escapeHtml(d)}" ${arb.decision === d ? 'selected' : ''}>${escapeHtml(d)}</option>`).join('')}
-                                </select>
-                            </div>
-                        </div>
-                        <div class="flex flex-col sm:flex-row gap-2 items-center">
-                            <input type="text" data-arb-ind="${escapeHtml(p.id)}" value="${escapeHtml(arb.indicateurs_valides || p.indicateurs || '')}"
-                                placeholder="4. Indicateurs validés en commission..." class="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs">
-                            <button type="button" data-save-arb="${escapeHtml(p.id)}" class="px-4 py-1.5 rounded-lg bg-indigo-900 text-white text-xs font-bold shrink-0">
-                                Enregistrer grille
-                            </button>
                         </div>
                     </div>
                 `;
@@ -1232,11 +1236,6 @@ window.CCMVR_ADMIN = (function () {
                     return;
                 }
                 await saveArbitrageForProp(pid, themeId, !cur);
-            }));
-
-            listEl.querySelectorAll('[data-arb-enjeu]').forEach(cb => cb.addEventListener('change', () => {
-                const lbl = cb.closest('label');
-                lbl.className = `inline-flex items-center gap-1 px-2 py-1 rounded-full border ${cb.checked ? 'bg-indigo-900 text-white border-indigo-900' : 'bg-white border-slate-200'} cursor-pointer`;
             }));
 
             listEl.querySelectorAll('[data-save-arb]').forEach(btn => btn.addEventListener('click', async () => {
@@ -1262,11 +1261,8 @@ window.CCMVR_ADMIN = (function () {
             const el = document.querySelector(sel);
             return el && el.value !== '' ? parseInt(el.value, 10) : null;
         };
-        const valStr = sel => {
-            const el = document.querySelector(sel);
-            return el ? el.value : '';
-        };
-        const enjeux = Array.from(document.querySelectorAll(`[data-arb-enjeu="${CSS.escape(pid)}"]:checked`)).map(c => c.value);
+        const p = adm.enriched.find(x => x.id === pid) || {};
+        const curArb = p.arbitrage || {};
         try {
             await API.upsertArbitrageAdmin({
                 proposition_id: pid,
@@ -1275,17 +1271,171 @@ window.CCMVR_ADMIN = (function () {
                 voix_contre_manuel: valOrNull(`[data-arb-contre="${CSS.escape(pid)}"]`),
                 voix_abstention_manuel: valOrNull(`[data-arb-abst="${CSS.escape(pid)}"]`),
                 retenue_top3: retenueTop3,
-                est_competence: valStr(`[data-arb-comp="${CSS.escape(pid)}"]`),
-                enjeux_servis: enjeux,
-                coherent_financier: valStr(`[data-arb-fin="${CSS.escape(pid)}"]`),
-                decision: valStr(`[data-arb-dec="${CSS.escape(pid)}"]`),
-                indicateurs_valides: valStr(`[data-arb-ind="${CSS.escape(pid)}"]`)
+                est_competence: curArb.est_competence || '',
+                enjeux_servis: curArb.enjeux_servis || [],
+                coherent_financier: curArb.coherent_financier || '',
+                decision: curArb.decision || '',
+                indicateurs_valides: curArb.indicateurs_valides || '',
+                commentaire: curArb.commentaire || ''
             });
-            window.CCMVR_APP.showToast('Grille d’analyse commission enregistrée.', 'success');
+            window.CCMVR_APP.showToast('Vote commission enregistré.', 'success');
             await loadData();
         } catch (err) {
             window.CCMVR_APP.showToast(err.message, 'error');
         }
+    }
+
+    // --- 5bis. Étape 4 : Arbitrage Techniciens (Compétence EPCI, Finances, Décision) ---
+    function renderTechniciensPanel() {
+        const themeSel = document.getElementById('adm-tech-theme-select');
+        const themeId = (themeSel && themeSel.value) || CFG.THEMATIQUES[0].id;
+        const phase = resolveEffectivePhase(themeId);
+        const pMeta = CFG.PHASES_META[phase] || CFG.PHASES_META[1];
+
+        const badge = document.getElementById('adm-tech-phase-badge');
+        badge.textContent = `${pMeta.short} · ${pMeta.title}`;
+        badge.className = `px-3 py-1 rounded-full text-xs font-extrabold border ${pMeta.badgeClass}`;
+
+        const closeBtn = document.getElementById('btn-tech-close-to-p4');
+        closeBtn.classList.toggle('hidden', phase === 4);
+
+        const listEl = document.getElementById('adm-tech-list');
+        if (phase < 4) {
+            listEl.innerHTML = `
+                <div class="p-8 rounded-2xl bg-white border-2 border-dashed border-sky-200 text-center space-y-3">
+                    <div class="text-3xl">🔒</div>
+                    <h4 class="font-extrabold text-slate-900">Cette thématique est encore en ${escapeHtml(pMeta.short)} (${escapeHtml(pMeta.title)})</h4>
+                    <p class="text-xs text-slate-600 max-w-lg mx-auto">Pour ne pas perturber les élus pendant les votes en commission, la grille technique (Compétence EPCI, Cohérence financière, Décision) n’est accessible qu’une fois les votes clôturés en passant la thématique en <strong>Étape 4</strong>.</p>
+                </div>
+            `;
+            return;
+        }
+
+        const showAll = Boolean(document.getElementById('adm-tech-show-all')?.checked);
+        const items = adm.enriched
+            .filter(p => p.thematique === themeId && p.statut === 'active' && (p.communesCount > 0 || Number(p.origine_phase) === 3))
+            .filter(p => showAll || (p.arbitrage && p.arbitrage.retenue_top3))
+            .sort((a, b) => {
+                const aTop = Boolean(a.arbitrage && a.arbitrage.retenue_top3);
+                const bTop = Boolean(b.arbitrage && b.arbitrage.retenue_top3);
+                if (aTop !== bTop) return aTop ? -1 : 1;
+                if (aTop && bTop) return Number(a.arbitrage.rang_commission || 99) - Number(b.arbitrage.rang_commission || 99);
+                return b.communesCount - a.communesCount;
+            });
+
+        if (items.length === 0) {
+            listEl.innerHTML = '<div class="p-6 rounded-2xl bg-white border border-slate-200 text-center text-sm text-slate-600">Aucune action retenue en Top 3 sur cette thématique (cochez « Afficher aussi hors Top 3 » pour voir toutes les actions candidates).</div>';
+            return;
+        }
+
+        listEl.innerHTML = items.map((p, idx) => {
+            const arb = p.arbitrage || {};
+            const pour = arb.voix_pour_manuel ?? p.smartVotes.pour;
+            const contre = arb.voix_contre_manuel ?? p.smartVotes.contre;
+            return `
+                <div class="p-5 rounded-2xl bg-white border-2 ${arb.retenue_top3 ? 'border-sky-300 shadow-md' : 'border-slate-200'} space-y-4">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2 mb-1">
+                                ${arb.retenue_top3 ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-400 text-slate-900">⭐ Top #${arb.rang_commission || (idx + 1)} Commission</span>` : '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600">Hors Top 3</span>'}
+                                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-900">${p.communesCount} commune(s) · 👍 ${pour} / 👎 ${contre}</span>
+                                <span class="text-xs text-slate-500">${escapeHtml(p.cout_investissement)} · ${escapeHtml(p.echeance)}</span>
+                            </div>
+                            <h4 class="text-base font-extrabold text-slate-900">${escapeHtml(p.intitule)}</h4>
+                            <p class="text-xs text-slate-600 mt-1">${escapeHtml(p.description)}</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-3 border-t border-slate-100 text-xs">
+                        <div>
+                            <label class="block font-bold text-slate-600 mb-1">1. Compétence EPCI</label>
+                            <select data-tech-comp="${escapeHtml(p.id)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white">
+                                <option value="">--</option>
+                                <option value="Oui" ${arb.est_competence === 'Oui' ? 'selected' : ''}>Oui</option>
+                                <option value="Non" ${arb.est_competence === 'Non' ? 'selected' : ''}>Non</option>
+                                <option value="À vérifier" ${arb.est_competence === 'À vérifier' ? 'selected' : ''}>À vérifier</option>
+                            </select>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block font-bold text-slate-600 mb-1">2. Enjeux servis</label>
+                            <div class="flex flex-wrap gap-1.5">
+                                ${CFG.ENJEUX_CCMVR.map(ej => {
+                                    const active = (arb.enjeux_servis || []).includes(ej);
+                                    return `<label class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border ${active ? 'bg-indigo-900 text-white border-indigo-900' : 'bg-white border-slate-200'} cursor-pointer">
+                                        <input type="checkbox" data-tech-enjeu="${escapeHtml(p.id)}" value="${escapeHtml(ej)}" ${active ? 'checked' : ''} class="hidden">
+                                        <span>${escapeHtml(ej)}</span>
+                                    </label>`;
+                                }).join('')}
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-600 mb-1">3. Cohérence financière</label>
+                            <select data-tech-fin="${escapeHtml(p.id)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white">
+                                <option value="">--</option>
+                                <option value="Oui" ${arb.coherent_financier === 'Oui' ? 'selected' : ''}>Oui</option>
+                                <option value="À redimensionner" ${arb.coherent_financier === 'À redimensionner' ? 'selected' : ''}>À redimensionner</option>
+                                <option value="Non" ${arb.coherent_financier === 'Non' ? 'selected' : ''}>Non</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-600 mb-1">Décision</label>
+                            <select data-tech-dec="${escapeHtml(p.id)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white">
+                                <option value="">--</option>
+                                ${CFG.DECISIONS_COMMISSION.map(d => `<option value="${escapeHtml(d)}" ${arb.decision === d ? 'selected' : ''}>${escapeHtml(d)}</option>`).join('')}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                        <input type="text" data-tech-ind="${escapeHtml(p.id)}" value="${escapeHtml(arb.indicateurs_valides || p.indicateurs || '')}"
+                            placeholder="4. Indicateurs validés..." class="px-3 py-2 rounded-lg border border-slate-300 bg-white">
+                        <input type="text" data-tech-comm="${escapeHtml(p.id)}" value="${escapeHtml(arb.commentaire || '')}"
+                            placeholder="Commentaire technique (faisabilité, réserve, service pilote)..." class="px-3 py-2 rounded-lg border border-slate-300 bg-white">
+                    </div>
+                    <div class="flex justify-end">
+                        <button type="button" data-save-tech="${escapeHtml(p.id)}" class="px-4 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-extrabold">
+                            💾 Enregistrer l’arbitrage technique
+                        </button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        listEl.querySelectorAll('[data-tech-enjeu]').forEach(cb => cb.addEventListener('change', () => {
+            const lbl = cb.closest('label');
+            lbl.className = `inline-flex items-center gap-1 px-2.5 py-1 rounded-full border ${cb.checked ? 'bg-indigo-900 text-white border-indigo-900' : 'bg-white border-slate-200'} cursor-pointer`;
+        }));
+
+        listEl.querySelectorAll('[data-save-tech]').forEach(btn => btn.addEventListener('click', async () => {
+            const pid = btn.getAttribute('data-save-tech');
+            const p = adm.enriched.find(x => x.id === pid) || {};
+            const curArb = p.arbitrage || {};
+            const valStr = sel => {
+                const el = document.querySelector(sel);
+                return el ? el.value : '';
+            };
+            const enjeux = Array.from(document.querySelectorAll(`[data-tech-enjeu="${CSS.escape(pid)}"]:checked`)).map(c => c.value);
+            try {
+                await API.upsertArbitrageAdmin({
+                    proposition_id: pid,
+                    thematique: themeId,
+                    voix_pour_manuel: curArb.voix_pour_manuel ?? null,
+                    voix_contre_manuel: curArb.voix_contre_manuel ?? null,
+                    voix_abstention_manuel: curArb.voix_abstention_manuel ?? null,
+                    retenue_top3: Boolean(curArb.retenue_top3),
+                    rang_commission: curArb.rang_commission ?? null,
+                    est_competence: valStr(`[data-tech-comp="${CSS.escape(pid)}"]`),
+                    enjeux_servis: enjeux,
+                    coherent_financier: valStr(`[data-tech-fin="${CSS.escape(pid)}"]`),
+                    decision: valStr(`[data-tech-dec="${CSS.escape(pid)}"]`),
+                    indicateurs_valides: valStr(`[data-tech-ind="${CSS.escape(pid)}"]`),
+                    commentaire: valStr(`[data-tech-comm="${CSS.escape(pid)}"]`)
+                });
+                window.CCMVR_APP.showToast('Arbitrage technique enregistré.', 'success');
+                await loadData();
+            } catch (err) {
+                window.CCMVR_APP.showToast(err.message, 'error');
+            }
+        }));
     }
 
     // --- 6. Graphiques Chart.js ---
@@ -1681,12 +1831,34 @@ window.CCMVR_ADMIN = (function () {
             adm.raw.config = await API.saveConfigAdmin({ mode_pilotage: 'dates' });
             renderPilotage();
         });
-        [1, 2, 3].forEach(n => {
-            document.getElementById(`adm-global-p${n}`).addEventListener('click', async () => {
-                adm.raw.config = await API.saveConfigAdmin({ mode_pilotage: 'manuel', phase_globale: n });
+        [1, 2, 3, 4].forEach(n => {
+            const btn = document.getElementById(`adm-global-p${n}`);
+            if (!btn) return;
+            btn.addEventListener('click', async () => {
+                const updates = { mode_pilotage: 'manuel', phase_globale: n };
+                if (n === 4) updates.commission_live_open = false;
+                adm.raw.config = await API.saveConfigAdmin(updates);
                 renderPilotage();
                 window.CCMVR_APP.showToast(`Tout le territoire basculé en Étape ${n}.`, 'success');
             });
+        });
+
+        // Étape 4 Techniciens
+        document.getElementById('adm-tech-theme-select').addEventListener('change', renderTechniciensPanel);
+        document.getElementById('adm-tech-show-all').addEventListener('change', renderTechniciensPanel);
+        document.getElementById('btn-tech-close-to-p4').addEventListener('click', async () => {
+            const themeId = document.getElementById('adm-tech-theme-select').value;
+            const nextOv = { ...(adm.raw.config.phase_overrides || {}), [themeId]: 4 };
+            const updates = { phase_overrides: nextOv };
+            if (adm.raw.config.commission_live_theme === themeId) updates.commission_live_open = false;
+            try {
+                adm.raw.config = await API.saveConfigAdmin(updates);
+                window.CCMVR_APP.showToast('Votes commission clôturés : thématique passée en Étape 4 (Techniciens).', 'success');
+                renderTechniciensPanel();
+                renderPilotage();
+            } catch (err) {
+                window.CCMVR_APP.showToast(err.message, 'error');
+            }
         });
         document.getElementById('btn-save-dates').addEventListener('click', async () => {
             const d2 = document.getElementById('adm-date-p2').value;

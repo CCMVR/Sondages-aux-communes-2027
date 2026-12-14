@@ -61,6 +61,14 @@ window.CCMVR_CONFIG = (function () {
             title: 'Arbitrage en commission EPCI',
             desc: 'Chaque commission étudie uniquement les Top 3 remontés par les communes sur sa thématique pour élire son Top 3 communautaire.',
             badgeClass: 'bg-emerald-100 text-emerald-900 border-emerald-200'
+        },
+        4: {
+            num: 4,
+            short: 'Étape 4',
+            deadline: 'Instruction technique',
+            title: 'Arbitrage techniciens CCMVR',
+            desc: 'Votes en commission clos. Les services techniques analysent la compétence EPCI, la cohérence financière et la faisabilité.',
+            badgeClass: 'bg-sky-100 text-sky-900 border-sky-200'
         }
     };
 

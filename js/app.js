@@ -510,7 +510,7 @@ window.CCMVR_APP = (function () {
             const isLive = liveTheme === t.id && st.phase === 3;
             const contributed = (st.phase === 1 && st.my_propositions_count > 0)
                 || (st.phase === 2 && st.commune_basket_count > 0)
-                || (st.phase === 3 && st.commission_top3_count > 0);
+                || ((st.phase === 3 || st.phase === 4) && st.commission_top3_count > 0);
 
             let subStatus = '';
             let phaseTag = '';
@@ -520,6 +520,9 @@ window.CCMVR_APP = (function () {
             } else if (st.phase === 2) {
                 phaseTag = '<span class="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold">Ét. 2</span>';
                 subStatus = `Panier : ${st.commune_basket_count}/3 · ${st.territory_propositions_count} idées`;
+            } else if (st.phase === 4) {
+                phaseTag = '<span class="px-1.5 py-0.5 rounded-full bg-sky-100 text-sky-900 text-xs font-extrabold">🔒 Ét. 4</span>';
+                subStatus = st.commission_top3_count > 0 ? 'Arbitrage techniciens' : 'Votes clos';
             } else {
                 phaseTag = isLive
                     ? '<span class="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-xs font-extrabold animate-pulse">🔴 DIRECT</span>'
@@ -579,13 +582,15 @@ window.CCMVR_APP = (function () {
             const isLive = liveTheme === t.id && st.phase === 3;
             const contributed = (st.phase === 1 && st.my_propositions_count > 0)
                 || (st.phase === 2 && st.commune_basket_count > 0)
-                || (st.phase === 3 && st.commission_top3_count > 0);
+                || ((st.phase === 3 || st.phase === 4) && st.commission_top3_count > 0);
             const pMeta = CFG.PHASES_META[st.phase] || CFG.PHASES_META[1];
             const infoText = st.phase === 1
                 ? `Mes idées : ${st.my_propositions_count}/3`
                 : st.phase === 2
                     ? `Panier commune : ${st.commune_basket_count}/3 · ${st.territory_propositions_count} idées`
-                    : (st.commission_top3_count > 0 ? 'Top 3 Commission validé' : `Séance Commission (${st.territory_propositions_count} idées)`);
+                    : st.phase === 4
+                        ? 'Votes clos · Arbitrage techniciens en cours'
+                        : (st.commission_top3_count > 0 ? 'Top 3 Commission validé' : `Séance Commission (${st.territory_propositions_count} idées)`);
 
             return `
                 <button type="button" data-list-open-theme="${escapeHtml(t.id)}"
@@ -1103,14 +1108,22 @@ window.CCMVR_APP = (function () {
     }
 
     function renderPhase3View() {
-        const live = Boolean(state.commissionData.live_open);
+        const isClosedPhase4 = Number(state.commissionData.phase) === 4;
+        const live = !isClosedPhase4 && Boolean(state.commissionData.live_open);
         const banner = document.getElementById('p3-live-banner');
-        banner.className = live
-            ? 'p-4 rounded-2xl bg-rose-50 border border-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4'
-            : 'p-4 rounded-2xl bg-slate-100 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4';
-        banner.innerHTML = live
-            ? `<div><div class="text-xs font-extrabold text-rose-600 uppercase tracking-wider">🔴 Vote smartphone en direct ouvert</div><div class="text-sm font-bold text-slate-800">Les membres peuvent voter depuis leur téléphone ou l’animateur peut saisir le vote à main levée ci-dessous.</div></div>`
-            : `<div><div class="text-xs font-extrabold text-slate-600 uppercase tracking-wider">Atelier Commission EPCI</div><div class="text-sm text-slate-700">Seules les actions retenues dans le Top 3 d’au moins une commune (+ actions créées en commission) sont affichées ici.</div></div>`;
+        banner.className = isClosedPhase4
+            ? 'p-4 rounded-2xl bg-sky-50 border border-sky-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4'
+            : live
+                ? 'p-4 rounded-2xl bg-rose-50 border border-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4'
+                : 'p-4 rounded-2xl bg-slate-100 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4';
+        banner.innerHTML = isClosedPhase4
+            ? `<div><div class="text-xs font-extrabold text-sky-800 uppercase tracking-wider">🔒 Votes en commission clos · Étape 4 en cours</div><div class="text-sm font-bold text-slate-800">Le vote de cette commission est clôturé. Les actions retenues sont en cours d’arbitrage technique par les services de la CCMVR.</div></div>`
+            : live
+                ? `<div><div class="text-xs font-extrabold text-rose-600 uppercase tracking-wider">🔴 Vote smartphone en direct ouvert</div><div class="text-sm font-bold text-slate-800">Les membres peuvent voter depuis leur téléphone ou l’animateur peut saisir le vote à main levée ci-dessous.</div></div>`
+                : `<div><div class="text-xs font-extrabold text-slate-600 uppercase tracking-wider">Atelier Commission EPCI</div><div class="text-sm text-slate-700">Seules les actions retenues dans le Top 3 d’au moins une commune (+ actions créées en commission) sont affichées ici.</div></div>`;
+
+        document.getElementById('btn-p3-create-action').classList.toggle('hidden', isClosedPhase4);
+        document.getElementById('btn-p3-sort-votes').classList.toggle('hidden', isClosedPhase4);
 
         const items = state.commissionData.items || [];
         const top3Items = items
@@ -1122,7 +1135,7 @@ window.CCMVR_APP = (function () {
 
         const top3ListEl = document.getElementById('p3-top3-list');
         if (top3Items.length === 0) {
-            top3ListEl.innerHTML = '<div class="text-xs text-slate-600 italic py-2">Aucune action sélectionnée dans le Top 3 pour le moment. Cliquez sur « ☆ Retenir Top 3 » sur les actions ci-dessous.</div>';
+            top3ListEl.innerHTML = '<div class="text-xs text-slate-600 italic py-2">Aucune action sélectionnée dans le Top 3 pour le moment.</div>';
         } else {
             top3ListEl.innerHTML = top3Items.map((p, idx) => {
                 const pour = p.voix_pour_manuel !== null && p.voix_pour_manuel !== undefined ? p.voix_pour_manuel : p.smart_pour;
@@ -1133,21 +1146,22 @@ window.CCMVR_APP = (function () {
                             <span class="w-7 h-7 rounded-full bg-ccmvr_orange text-white text-xs font-extrabold flex items-center justify-center shrink-0">#${idx + 1}</span>
                             <div class="min-w-0">
                                 <div class="font-bold text-sm text-slate-900 truncate">${escapeHtml(p.intitule)}</div>
-                                <div class="text-xs text-slate-500">${p.communes_count} commune(s) · 👍 ${pour} / 👎 ${contre}${p.decision ? ` · ${escapeHtml(p.decision)}` : ''}</div>
+                                <div class="text-xs text-slate-500">${p.communes_count} commune(s) · 👍 ${pour} / 👎 ${contre}${isClosedPhase4 && p.decision ? ` · ${escapeHtml(p.decision)}` : ''}</div>
                             </div>
                         </div>
+                        ${isClosedPhase4 ? '' : `
                         <div class="flex items-center gap-1 shrink-0">
                             ${idx > 0 ? `<button type="button" data-p3-up="${idx}" class="px-2 py-1 rounded bg-slate-50 border border-slate-200 text-xs font-bold" title="Monter">↑</button>` : ''}
                             ${idx < top3Items.length - 1 ? `<button type="button" data-p3-down="${idx}" class="px-2 py-1 rounded bg-slate-50 border border-slate-200 text-xs font-bold" title="Descendre">↓</button>` : ''}
                             <button type="button" data-p3-remove-top3="${escapeHtml(p.id)}" class="px-2 py-1 rounded bg-rose-100 text-rose-700 text-xs font-bold" title="Retirer du Top 3">✕</button>
-                        </div>
+                        </div>`}
                     </div>
                 `;
             }).join('');
         }
 
         const mergeBar = document.getElementById('p3-merge-bar');
-        mergeBar.classList.toggle('hidden', state.p3MergeSelection.size < 2);
+        mergeBar.classList.toggle('hidden', isClosedPhase4 || state.p3MergeSelection.size < 2);
         document.getElementById('p3-merge-count').textContent = state.p3MergeSelection.size;
 
         const listEl = document.getElementById('p3-items-list');
@@ -1168,25 +1182,26 @@ window.CCMVR_APP = (function () {
                 <div class="p-4 sm:p-5 rounded-2xl bg-white border-2 ${p.retenue_top3 ? 'border-amber-400 shadow-md' : 'border-slate-200'} space-y-3">
                     <div class="flex flex-wrap items-start justify-between gap-2">
                         <div class="flex items-start gap-2.5 min-w-0 flex-1">
-                            <input type="checkbox" data-p3-merge="${escapeHtml(p.id)}" ${checkedMerge ? 'checked' : ''}
+                            ${isClosedPhase4 ? '' : `<input type="checkbox" data-p3-merge="${escapeHtml(p.id)}" ${checkedMerge ? 'checked' : ''}
                                 title="Sélectionner pour regrouper en commission"
-                                class="mt-1 w-4 h-4 accent-indigo-900 shrink-0 cursor-pointer">
+                                class="mt-1 w-4 h-4 accent-indigo-900 shrink-0 cursor-pointer">`}
                             <div class="min-w-0">
                                 <div class="flex flex-wrap items-center gap-1.5 mb-1">
                                     <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-indigo-900 text-white">#${idx + 1} · ${p.communes_count} commune(s)/14</span>
                                     ${Number(p.origine_phase) === 3 ? '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-900">Créée en commission</span>' : ''}
                                     ${p.retenue_top3 ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-400 text-slate-900">⭐ Top #${top3OrderIdx || ''} Commission</span>` : ''}
-                                    ${p.decision ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">${escapeHtml(p.decision)}</span>` : ''}
+                                    ${isClosedPhase4 && p.decision ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">${escapeHtml(p.decision)}</span>` : ''}
                                 </div>
                                 <h4 class="font-extrabold text-base text-slate-900">${escapeHtml(p.intitule)}</h4>
                             </div>
                         </div>
                         <div class="flex items-center gap-2 shrink-0">
                             <button type="button" data-p3-detail="${escapeHtml(p.id)}" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50">Fiche</button>
+                            ${isClosedPhase4 ? '' : `
                             <button type="button" data-p3-top3="${escapeHtml(p.id)}"
                                 class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold border-2 ${p.retenue_top3 ? 'bg-amber-400 border-amber-500 text-slate-900' : 'bg-white border-slate-200 text-slate-700 hover:border-amber-400'}">
                                 ${p.retenue_top3 ? '⭐ Top 3' : '☆ Retenir Top 3'}
-                            </button>
+                            </button>`}
                         </div>
                     </div>
 
@@ -1211,50 +1226,20 @@ window.CCMVR_APP = (function () {
                                 <div style="width:${(Number(abst || 0) / totalV) * 100}%" class="bg-slate-400"></div>
                             </div>
                         </div>
+                        ${isClosedPhase4 ? '<div class="lg:col-span-7 text-xs font-semibold text-sky-800 lg:text-right">Votes clôturés</div>' : `
                         <div class="lg:col-span-7 flex flex-wrap items-center gap-2 text-xs">
                             <span class="font-bold text-slate-600">✋ Main levée :</span>
                             <input type="number" min="0" placeholder="Pour" data-p3-pour="${escapeHtml(p.id)}" value="${p.voix_pour_manuel ?? ''}" class="w-16 px-2 py-1 rounded-lg border border-slate-300 bg-white">
                             <input type="number" min="0" placeholder="Contre" data-p3-contre="${escapeHtml(p.id)}" value="${p.voix_contre_manuel ?? ''}" class="w-16 px-2 py-1 rounded-lg border border-slate-300 bg-white">
                             <input type="number" min="0" placeholder="Abst." data-p3-abst="${escapeHtml(p.id)}" value="${p.voix_abstention_manuel ?? ''}" class="w-16 px-2 py-1 rounded-lg border border-slate-300 bg-white">
+                            <button type="button" data-p3-save="${escapeHtml(p.id)}" class="px-3 py-1.5 rounded-lg bg-indigo-900 hover:bg-indigo-800 text-white font-bold">💾 Enregistrer les voix</button>
                             ${live ? `
                             <div class="flex items-center gap-1 ml-auto">
                                 <button type="button" data-cast-vote="pour" data-prop-id="${escapeHtml(p.id)}" class="px-2.5 py-1 rounded-lg text-xs font-bold border ${p.my_vote === 'pour' ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-emerald-200 text-emerald-700'}">👍</button>
                                 <button type="button" data-cast-vote="contre" data-prop-id="${escapeHtml(p.id)}" class="px-2.5 py-1 rounded-lg text-xs font-bold border ${p.my_vote === 'contre' ? 'bg-rose-600 border-rose-600 text-white' : 'bg-white border-rose-200 text-rose-700'}">👎</button>
                                 <button type="button" data-cast-vote="abstention" data-prop-id="${escapeHtml(p.id)}" class="px-2.5 py-1 rounded-lg text-xs font-bold border ${p.my_vote === 'abstention' ? 'bg-slate-700 border-slate-700 text-white' : 'bg-white border-slate-200 text-slate-600'}">⚪</button>
                             </div>` : ''}
-                        </div>
-                    </div>
-
-                    <!-- Grille d'analyse rapide Commission -->
-                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs pt-2 border-t border-slate-100 items-end">
-                        <div>
-                            <label class="block font-bold text-slate-500 mb-1">Compétence EPCI</label>
-                            <select data-p3-comp="${escapeHtml(p.id)}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white">
-                                <option value="">--</option>
-                                <option value="Oui" ${p.est_competence === 'Oui' ? 'selected' : ''}>Oui</option>
-                                <option value="Non" ${p.est_competence === 'Non' ? 'selected' : ''}>Non</option>
-                                <option value="À vérifier" ${p.est_competence === 'À vérifier' ? 'selected' : ''}>À vérifier</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block font-bold text-slate-500 mb-1">Cohérence financière</label>
-                            <select data-p3-fin="${escapeHtml(p.id)}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white">
-                                <option value="">--</option>
-                                <option value="Oui" ${p.coherent_financier === 'Oui' ? 'selected' : ''}>Oui</option>
-                                <option value="À redimensionner" ${p.coherent_financier === 'À redimensionner' ? 'selected' : ''}>À redimensionner</option>
-                                <option value="Non" ${p.coherent_financier === 'Non' ? 'selected' : ''}>Non</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block font-bold text-slate-500 mb-1">Décision</label>
-                            <select data-p3-dec="${escapeHtml(p.id)}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white">
-                                <option value="">--</option>
-                                ${CFG.DECISIONS_COMMISSION.map(d => `<option value="${escapeHtml(d)}" ${p.decision === d ? 'selected' : ''}>${escapeHtml(d)}</option>`).join('')}
-                            </select>
-                        </div>
-                        <button type="button" data-p3-save="${escapeHtml(p.id)}" class="px-3.5 py-2 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-white font-bold">
-                            💾 Enregistrer
-                        </button>
+                        </div>`}
                     </div>
                 </div>
             `;
@@ -1296,14 +1281,14 @@ window.CCMVR_APP = (function () {
                     voix_contre: intOrNull(`[data-p3-contre="${CSS.escape(pid)}"]`),
                     voix_abstention: intOrNull(`[data-p3-abst="${CSS.escape(pid)}"]`),
                     retenue_top3: retenueTop3,
-                    est_competence: valStr(`[data-p3-comp="${CSS.escape(pid)}"]`),
+                    est_competence: cur.est_competence || '',
                     enjeux_servis: cur.enjeux_servis || [],
-                    coherent_financier: valStr(`[data-p3-fin="${CSS.escape(pid)}"]`),
-                    decision: valStr(`[data-p3-dec="${CSS.escape(pid)}"]`),
+                    coherent_financier: cur.coherent_financier || '',
+                    decision: cur.decision || '',
                     indicateurs_valides: cur.indicateurs_valides || '',
                     commentaire: cur.commentaire || ''
                 });
-                showToast('Arbitrage commission enregistré.', 'success');
+                showToast('Vote commission enregistré.', 'success');
                 await Promise.all([loadPhase3View(true), refreshUserOverview()]);
             } catch (err) {
                 showToast(err.message, 'error');
