@@ -363,10 +363,8 @@ window.CCMVR_APP = (function () {
         renderCommuneSelector();
         updateHeader();
         loadElusForCommune();
-        if (window.innerWidth < 1024) {
-            const panel = document.getElementById('elu-inline-panel');
-            if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        }
+        const panel = document.getElementById('elu-inline-panel');
+        if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
     // --- Étape 2 : Identification Élu ---

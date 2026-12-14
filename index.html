@@ -151,18 +151,18 @@
                     <button type="button" id="btn-back-to-accueil" class="text-sm font-semibold text-slate-500 hover:text-slate-800 self-start sm:self-auto">← Accueil</button>
                 </div>
 
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                    <!-- Colonne Carte + accès rapide -->
-                    <div class="lg:col-span-7 space-y-4">
-                        <div id="commune-map-container"></div>
+                <div class="space-y-6">
+                    <!-- Carte pleine largeur + accès rapide -->
+                    <div class="space-y-4">
+                        <div id="commune-map-container" class="max-w-3xl mx-auto"></div>
                         <div>
                             <div class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">Ou sélection rapide :</div>
-                            <div id="commune-pills-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5"></div>
+                            <div id="commune-pills-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2"></div>
                         </div>
                     </div>
 
-                    <!-- Colonne Identification glissante -->
-                    <div class="lg:col-span-5">
+                    <!-- Identification en dessous de la carte -->
+                    <div class="max-w-2xl mx-auto">
                         <div id="elu-placeholder-panel" class="p-6 rounded-3xl bg-white/75 border-2 border-dashed border-indigo-200 text-center">
                             <div class="text-3xl mb-2">🗺️</div>
                             <h3 class="font-extrabold text-slate-800">Sélectionnez votre commune</h3>
