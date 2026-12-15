@@ -28,7 +28,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
-    <link rel="stylesheet" href="./css/styles.css?v=3.5">
+    <link rel="stylesheet" href="./css/styles.css?v=4.0">
 </head>
 
 <body class="antialiased selection:bg-amber-200 selection:text-indigo-950">
@@ -215,8 +215,19 @@
                         <button type="button" id="btn-finish-survey" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">Terminer ✓</button>
                     </div>
                 </div>
+                <div id="themes-plan-tabs" class="hidden flex flex-wrap items-center gap-2 mb-4 p-1.5 rounded-2xl bg-rose-50/80 border border-rose-200">
+                    <button type="button" id="btn-themes-tab-constellation" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-white text-ccmvr_indigo shadow-sm">🎯 Plan de mandat (Constellation)</button>
+                    <button type="button" id="btn-themes-tab-timeline" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900">📅 Frise chronologique du mandat</button>
+                </div>
                 <div id="constellation-stage" class="constellation-stage my-4"></div>
                 <div id="themes-list-stage" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 my-4"></div>
+                <div id="themes-timeline-stage" class="hidden space-y-5 my-4">
+                    <div class="p-4 rounded-2xl bg-white border border-slate-200 space-y-2.5">
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-ccmvr_indigo">Filtrer par commission thématique</div>
+                        <div id="timeline-commission-filters" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+                    <div id="timeline-columns" class="grid grid-cols-1 lg:grid-cols-3 gap-4"></div>
+                </div>
             </section>
 
             <!-- ÉTAPE 4 : HUB THÉMATIQUE ADAPTATIF (ÉTAPE 1 / 2 / 3) -->
@@ -280,7 +291,6 @@
                             <div class="flex flex-wrap items-center gap-2">
                                 <button type="button" id="btn-p2-create-action" class="px-3.5 py-2 rounded-xl bg-ccmvr_indigo hover:bg-indigo-800 text-white text-xs font-extrabold">+ Créer une action</button>
                                 <button type="button" id="btn-p2-sort-votes" class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-ccmvr_indigo text-xs font-extrabold">🏆 Classer par voix</button>
-                                <button type="button" id="btn-p2-autofill-top3" class="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-extrabold">⚡ Pré-remplir Top 3 (votes)</button>
                                 <button type="button" id="btn-p2-fullscreen" class="px-3 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold">🖥️ Plein écran</button>
                                 <button type="button" id="btn-p2-lock" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">🔒 Verrouiller</button>
                             </div>
@@ -303,19 +313,14 @@
                             </div>
                             <div id="p2-basket-list" class="space-y-2"></div>
 
-                            <div class="pt-3 border-t border-amber-200/80 grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
-                                <div class="lg:col-span-4">
-                                    <input type="text" id="p2-valide-par" placeholder="Rapporteur / élus présents..."
-                                        class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-base sm:text-xs font-medium focus:outline-none focus:border-ccmvr_indigo">
+                            <div class="pt-3 border-t border-amber-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div class="text-xs font-semibold text-emerald-800 flex items-center gap-1.5">
+                                    <span>✓</span>
+                                    <span>Le Top 3 est classé et enregistré automatiquement à chaque vote (utilisez ↑ / ↓ en cas d’égalité).</span>
                                 </div>
-                                <label class="lg:col-span-5 flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none">
-                                    <input type="checkbox" id="p2-confirm-assemblee" class="w-4 h-4 accent-emerald-600 rounded shrink-0">
-                                    <span>Je confirme enregistrer ce Top 3 au nom du conseil municipal</span>
-                                </label>
-                                <div class="lg:col-span-3 flex justify-end">
-                                    <button type="button" id="p2-save-basket-btn" class="w-full px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm">
-                                        💾 Enregistrer le Top 3
-                                    </button>
+                                <div class="w-full sm:w-64 shrink-0">
+                                    <input type="text" id="p2-valide-par" placeholder="Rapporteur / élus présents (optionnel)..."
+                                        class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-base sm:text-xs font-medium focus:outline-none focus:border-ccmvr_indigo">
                                 </div>
                             </div>
                         </div>
@@ -385,6 +390,12 @@
                         </div>
                         <div id="p3-items-list" class="space-y-3"></div>
                     </div>
+                </div>
+
+                <!-- SOUS-VUE ÉTAPES 4 & 5 : Top 3 retenu (lecture seule en Étape 4 / Plan de mandat définitif en Étape 5) -->
+                <div id="hub-phase-4-5" class="hidden space-y-4">
+                    <div id="p45-banner"></div>
+                    <div id="p45-items-list" class="space-y-3"></div>
                 </div>
             </section>
 
@@ -643,7 +654,7 @@
         </div>
     </div>
 
-    <!-- Dashboard Admin v2 -->
+    <!-- Dashboard Admin v4.0 -->
     <div id="admin-dashboard" class="modal-overlay !p-2 sm:!p-4" role="dialog" aria-modal="true" aria-labelledby="admin-dashboard-title">
         <div class="bg-slate-50 rounded-3xl shadow-2xl w-full max-w-7xl h-[94dvh] flex flex-col overflow-hidden border border-slate-200">
             <div class="px-5 py-3 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
@@ -691,7 +702,7 @@
                 <button type="button" data-admin-tab="catalogue" class="px-3.5 py-2 rounded-xl text-slate-600 hover:bg-slate-200/70 text-xs sm:text-sm font-semibold whitespace-nowrap">Catalogue &amp; Fusion</button>
                 <button type="button" data-admin-tab="classement" class="px-3.5 py-2 rounded-xl text-slate-600 hover:bg-slate-200/70 text-xs sm:text-sm font-semibold whitespace-nowrap">Classement &amp; Paniers</button>
                 <button type="button" data-admin-tab="commission" class="px-3.5 py-2 rounded-xl text-slate-600 hover:bg-slate-200/70 text-xs sm:text-sm font-semibold whitespace-nowrap">Séance Commission</button>
-                <button type="button" data-admin-tab="techniciens" class="px-3.5 py-2 rounded-xl text-slate-600 hover:bg-slate-200/70 text-xs sm:text-sm font-semibold whitespace-nowrap">🛠️ Étape 4 · Techniciens</button>
+                <button type="button" data-admin-tab="techniciens" class="px-3.5 py-2 rounded-xl text-slate-600 hover:bg-slate-200/70 text-xs sm:text-sm font-semibold whitespace-nowrap">🛠️ Étape 4 · Analyse technicien</button>
                 <button type="button" data-admin-tab="charts" class="px-3.5 py-2 rounded-xl text-slate-600 hover:bg-slate-200/70 text-xs sm:text-sm font-semibold whitespace-nowrap">Analyses &amp; Graphiques</button>
                 <button type="button" data-admin-tab="exports" class="px-3.5 py-2 rounded-xl text-slate-600 hover:bg-slate-200/70 text-xs sm:text-sm font-semibold whitespace-nowrap">Exports Commissions</button>
                 <button type="button" data-admin-tab="maintenance" class="hidden px-3.5 py-2 rounded-xl text-rose-700 hover:bg-rose-100 text-xs sm:text-sm font-semibold whitespace-nowrap">🧪 Tests &amp; Réinit.</button>
@@ -706,7 +717,7 @@
                             <button type="button" data-synth-step="1" class="px-3.5 py-2 rounded-xl bg-indigo-900 text-white text-xs font-extrabold">Étape 1 · Boîte à idées</button>
                             <button type="button" data-synth-step="2" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Étape 2 · Top 3 des Communes</button>
                             <button type="button" data-synth-step="3" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Étape 3 · Top 3 Commissions EPCI</button>
-                            <button type="button" data-synth-step="4" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Étape 4 · Arbitrage Techniciens</button>
+                            <button type="button" data-synth-step="4" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Étape 4 · Analyse technicien</button>
                         </div>
                         <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200" id="adm-synth-group-wrap">
                             <button type="button" id="btn-synth-group-theme" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-ccmvr_indigo shadow-sm">Par thématique</button>
@@ -727,11 +738,12 @@
                                     <button type="button" id="adm-mode-dates" class="px-3 py-1.5 rounded-xl text-xs font-bold">Mode Auto (Dates)</button>
                                 </div>
                             </div>
-                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
                                 <button type="button" id="adm-global-p1">1. Boîte à idées</button>
                                 <button type="button" id="adm-global-p2">2. Paniers communes</button>
                                 <button type="button" id="adm-global-p3">3. Commissions</button>
-                                <button type="button" id="adm-global-p4">4. Techniciens</button>
+                                <button type="button" id="adm-global-p4">4. Analyse technicien</button>
+                                <button type="button" id="adm-global-p5">5. Plan de mandat</button>
                             </div>
                             <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
                                 <div class="text-xs font-bold text-slate-700">Programmation automatique par dates (bascule tout le territoire automatiquement) :</div>
@@ -761,6 +773,15 @@
                     </div>
 
                     <!-- Gestion des codes d'accès Animateurs (Communes & Commissions) -->
+                    <div class="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="text-xs text-indigo-950">
+                            <strong>Codes confidentiels (stockés uniquement en base Supabase) :</strong> aucun code n’est inscrit dans le code source public. Régénérez tous les codes aléatoirement avant le lancement officiel.
+                        </div>
+                        <button type="button" id="btn-adm-rotate-all-codes" class="px-4 py-2 rounded-xl bg-ccmvr_indigo hover:bg-indigo-950 text-white text-xs font-extrabold whitespace-nowrap shadow-sm">
+                            🔐 Régénérer aléatoirement tous les codes
+                        </button>
+                    </div>
+
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
                         <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-3">
                             <div>
@@ -896,27 +917,52 @@
                     </div>
                 </div>
 
-                <!-- 5bis. Étape 4 : Arbitrage Techniciens (Compétence EPCI, Enjeux, Finances, Décision) -->
+                <!-- 5bis. Étape 4 : Analyse technicien (Constellation + Top 3 + Repêchage #4/#5) -->
                 <div id="adm-panel-techniciens" class="adm-tab-panel hidden space-y-5">
-                    <div class="bg-white p-5 rounded-2xl border border-sky-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                        <div class="space-y-1.5">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <select id="adm-tech-theme-select" class="px-3.5 py-2 rounded-xl border-2 border-sky-200 text-base sm:text-sm font-bold text-indigo-950 bg-white"></select>
-                                <span id="adm-tech-phase-badge" class="px-3 py-1 rounded-full text-xs font-extrabold border"></span>
+                    <div id="adm-tech-constellation-view" class="space-y-4">
+                        <div class="bg-white p-5 rounded-2xl border border-sky-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                            <div>
+                                <h3 class="font-extrabold text-slate-900">🛠️ Étape 4 · Analyse technicien des 12 commissions</h3>
+                                <p class="text-xs text-slate-600 mt-1">Cliquez sur une commission dans la constellation pour consulter son Top 3 retenu, apposer les avis techniques, reclasser ou repêcher une proposition de réserve (#4, #5…).</p>
                             </div>
-                            <p class="text-xs text-slate-600">L’arbitrage technique (Compétence EPCI, Cohérence financière, Décision) s’effectue une fois les votes en commission clôturés (Étape 4).</p>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" id="btn-tech-all-p4" class="px-3.5 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-extrabold">🔒 Passer tout en Étape 4</button>
+                                <button type="button" id="btn-tech-all-p5" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold">🎯 Publier le Plan de mandat (Étape 5)</button>
+                            </div>
                         </div>
-                        <div class="flex flex-wrap items-center gap-3">
-                            <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer select-none">
-                                <input type="checkbox" id="adm-tech-show-all" class="w-4 h-4 accent-sky-600 rounded">
-                                <span>Afficher aussi hors Top 3</span>
-                            </label>
-                            <button type="button" id="btn-tech-close-to-p4" class="hidden px-4 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-extrabold shadow-sm">
-                                🔒 Clore les votes commission &amp; passer en Étape 4
-                            </button>
+                        <div class="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200">
+                            <div id="adm-tech-constellation-stage" class="constellation-stage my-2"></div>
                         </div>
                     </div>
-                    <div id="adm-tech-list" class="space-y-4"></div>
+
+                    <div id="adm-tech-detail-view" class="hidden space-y-5">
+                        <div class="bg-white p-5 rounded-2xl border border-sky-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                            <div class="space-y-1.5">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button type="button" id="btn-tech-back-constellation" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">← Constellation Analyse technicien</button>
+                                    <h3 id="adm-tech-detail-title" class="text-lg font-extrabold text-slate-900"></h3>
+                                    <span id="adm-tech-phase-badge" class="px-3 py-1 rounded-full text-xs font-extrabold border"></span>
+                                </div>
+                                <p class="text-xs text-slate-600">Avis technique (Compétence EPCI, Enjeux, Cohérence financière, Décision, Échéance) et possibilité de repêcher une proposition #4 ou #5 si un axe du Top 3 est non réalisable.</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" id="btn-tech-close-to-p4" class="hidden px-4 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-extrabold shadow-sm">
+                                    🔒 Clore les votes &amp; passer en Étape 4
+                                </button>
+                                <button type="button" id="btn-tech-publish-p5" class="hidden px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow-sm">
+                                    🎯 Publier cette commission en Étape 5
+                                </button>
+                            </div>
+                        </div>
+                        <div class="space-y-3">
+                            <h4 class="text-sm font-extrabold uppercase tracking-wider text-sky-900">⭐ Top 3 retenu par la commission (reclassable)</h4>
+                            <div id="adm-tech-top3-list" class="space-y-4"></div>
+                        </div>
+                        <div id="adm-tech-reserve-wrap" class="space-y-3 pt-2 border-t border-slate-200">
+                            <h4 class="text-sm font-extrabold uppercase tracking-wider text-slate-700">📋 Propositions de réserve (#4, #5…) — Repêchage possible</h4>
+                            <div id="adm-tech-reserve-list" class="space-y-3"></div>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- 6. Graphiques -->
@@ -1093,12 +1139,12 @@
 
     <div id="print-fiche-container" class="hidden"></div>
 
-    <script src="./js/config.js?v=3.5"></script>
-    <script src="./js/map-data.js?v=3.5"></script>
-    <script src="./js/api.js?v=3.5"></script>
-    <script src="./js/map-ui.js?v=3.5"></script>
-    <script src="./js/app.js?v=3.5"></script>
-    <script src="./js/admin.js?v=3.5"></script>
+    <script src="./js/config.js?v=4.0"></script>
+    <script src="./js/map-data.js?v=4.0"></script>
+    <script src="./js/api.js?v=4.0"></script>
+    <script src="./js/map-ui.js?v=4.0"></script>
+    <script src="./js/app.js?v=4.0"></script>
+    <script src="./js/admin.js?v=4.0"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             window.CCMVR_APP.init();

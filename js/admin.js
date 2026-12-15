@@ -1,4 +1,4 @@
-// Tableau de bord Administrateur (v2) — Pilotage phases, Fusion doublons, Paniers, Séance Commission & Exports
+// Tableau de bord Administrateur (v4.0) — Pilotage phases, Synthèse DGS, Fusion doublons, Paniers, Séance Commission, Analyse technicien & Exports
 window.CCMVR_ADMIN = (function () {
     const CFG = window.CCMVR_CONFIG;
     const API = window.CCMVR_API;
@@ -25,6 +25,7 @@ window.CCMVR_ADMIN = (function () {
         synthGroupBy: 'theme',
         rankMode: 'soutiens', // 'soutiens' | 'communes'
         dbSubtab: 'props',
+        techSelectedTheme: null,
         mergeSelection: new Set(),
         adminBasketIds: [],
         commissionPollTimer: null,
@@ -50,13 +51,14 @@ window.CCMVR_ADMIN = (function () {
     function resolveEffectivePhase(themeId) {
         const c = adm.raw.config || {};
         const ov = (c.phase_overrides || {})[themeId];
-        if (ov && [1, 2, 3, 4].includes(Number(ov))) return Number(ov);
+        if (ov && [1, 2, 3, 4, 5].includes(Number(ov))) return Number(ov);
         if (c.mode_pilotage === 'dates') {
             const now = Date.now();
             let p = 1;
             if (c.date_debut_phase2 && now >= new Date(c.date_debut_phase2).getTime()) p = 2;
             if (c.date_debut_phase3 && now >= new Date(c.date_debut_phase3).getTime()) p = 3;
             if (c.date_debut_phase4 && now >= new Date(c.date_debut_phase4).getTime()) p = 4;
+            if (c.date_debut_phase5 && now >= new Date(c.date_debut_phase5).getTime()) p = 5;
             return p;
         }
         return Number(c.phase_globale || 1);
@@ -223,10 +225,6 @@ window.CCMVR_ADMIN = (function () {
             commSel.innerHTML = CFG.THEMATIQUES.map(t => `<option value="${escapeHtml(t.id)}">${t.icon} ${escapeHtml(t.label)}</option>`).join('');
             if (adm.raw.config.commission_live_theme) commSel.value = adm.raw.config.commission_live_theme;
         }
-        const techSel = document.getElementById('adm-tech-theme-select');
-        if (techSel && !techSel.options.length) {
-            techSel.innerHTML = CFG.THEMATIQUES.map(t => `<option value="${escapeHtml(t.id)}">${t.icon} ${escapeHtml(t.label)}</option>`).join('');
-        }
         const radarSel = document.getElementById('adm-radar-commune');
         if (radarSel && !radarSel.options.length) {
             radarSel.innerHTML = CFG.COMMUNES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
@@ -286,7 +284,7 @@ window.CCMVR_ADMIN = (function () {
         const top3Commissions = arbs.filter(a => a.retenue_top3).length;
         const themesAvecTop3 = new Set(arbs.filter(a => a.retenue_top3).map(a => a.thematique)).size;
         const techArbitrees = arbs.filter(a => a.decision || a.est_competence || a.coherent_financier).length;
-        const themesClosP4 = CFG.THEMATIQUES.filter(t => resolveEffectivePhase(t.id) === 4).length;
+        const themesClosP4 = CFG.THEMATIQUES.filter(t => resolveEffectivePhase(t.id) >= 4).length;
 
         document.getElementById('adm-synth-cards').innerHTML = `
             <div class="p-4 rounded-2xl bg-indigo-50 border-2 border-indigo-200">
@@ -305,9 +303,9 @@ window.CCMVR_ADMIN = (function () {
                 <div class="text-xs text-slate-600 mt-1">${themesAvecTop3}/12 commissions ont arbitré</div>
             </div>
             <div class="p-4 rounded-2xl bg-sky-50 border-2 border-sky-200">
-                <div class="text-xs font-extrabold uppercase tracking-wider text-sky-800">Étape 4 · Techniciens</div>
+                <div class="text-xs font-extrabold uppercase tracking-wider text-sky-800">Étape 4 · Analyse technicien</div>
                 <div class="text-2xl font-extrabold text-slate-900 mt-1">${techArbitrees} analysée(s)</div>
-                <div class="text-xs text-slate-600 mt-1">${themesClosP4}/12 commissions closes (Ét. 4)</div>
+                <div class="text-xs text-slate-600 mt-1">${themesClosP4}/12 commissions en Étape 4/5</div>
             </div>
         `;
 
@@ -510,7 +508,7 @@ window.CCMVR_ADMIN = (function () {
                                     <div class="p-3 rounded-xl bg-sky-50/50 border border-sky-200 text-xs space-y-1">
                                         <div class="flex flex-wrap items-center gap-1.5">
                                             <span class="px-2 py-0.5 rounded-full bg-sky-700 text-white font-extrabold">Top #${idx + 1}</span>
-                                            ${arb.decision ? `<span class="px-2 py-0.5 rounded-full bg-white border border-sky-300 font-bold text-sky-900">${escapeHtml(arb.decision)}</span>` : '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">En attente d’arbitrage technique</span>'}
+                                            ${arb.decision ? `<span class="px-2 py-0.5 rounded-full bg-white border border-sky-300 font-bold text-sky-900">${escapeHtml(arb.decision)}</span>` : '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">En attente d’analyse technicien</span>'}
                                             ${arb.est_competence ? `<span class="text-slate-700">Compétence EPCI : <strong>${escapeHtml(arb.est_competence)}</strong></span>` : ''}
                                             ${arb.coherent_financier ? `<span class="text-slate-700">· Finances : <strong>${escapeHtml(arb.coherent_financier)}</strong></span>` : ''}
                                             ${testBadge(p)}
@@ -542,7 +540,7 @@ window.CCMVR_ADMIN = (function () {
         document.getElementById('adm-mode-manuel').className = `px-4 py-2 rounded-xl text-xs font-bold ${!isDates ? 'bg-indigo-900 text-white' : 'bg-slate-100 text-slate-700'}`;
         document.getElementById('adm-mode-dates').className = `px-4 py-2 rounded-xl text-xs font-bold ${isDates ? 'bg-indigo-900 text-white' : 'bg-slate-100 text-slate-700'}`;
 
-        [1, 2, 3, 4].forEach(n => {
+        [1, 2, 3, 4, 5].forEach(n => {
             const btn = document.getElementById(`adm-global-p${n}`);
             if (!btn) return;
             const active = !isDates && Number(cfg.phase_globale || 1) === n;
@@ -569,7 +567,8 @@ window.CCMVR_ADMIN = (function () {
                             <option value="1" ${ovVal === '1' ? 'selected' : ''}>Forcer Étape 1 (Idées)</option>
                             <option value="2" ${ovVal === '2' ? 'selected' : ''}>Forcer Étape 2 (Paniers)</option>
                             <option value="3" ${ovVal === '3' ? 'selected' : ''}>Forcer Étape 3 (Commission)</option>
-                            <option value="4" ${ovVal === '4' ? 'selected' : ''}>Forcer Étape 4 (Techniciens · clos)</option>
+                            <option value="4" ${ovVal === '4' ? 'selected' : ''}>Forcer Étape 4 (Analyse technicien)</option>
+                            <option value="5" ${ovVal === '5' ? 'selected' : ''}>Forcer Étape 5 (Plan de mandat)</option>
                         </select>
                     </td>
                 </tr>
@@ -1285,127 +1284,359 @@ window.CCMVR_ADMIN = (function () {
         }
     }
 
-    // --- 5bis. Étape 4 : Arbitrage Techniciens (Compétence EPCI, Finances, Décision) ---
+    // --- 5bis. Étape 4 : Analyse technicien (Constellation + Top 3 + Repêchage #4/#5) ---
     function renderTechniciensPanel() {
-        const themeSel = document.getElementById('adm-tech-theme-select');
-        const themeId = (themeSel && themeSel.value) || CFG.THEMATIQUES[0].id;
+        const constView = document.getElementById('adm-tech-constellation-view');
+        const detailView = document.getElementById('adm-tech-detail-view');
+        if (!constView || !detailView) return;
+
+        if (!adm.techSelectedTheme) {
+            constView.classList.remove('hidden');
+            detailView.classList.add('hidden');
+            renderTechConstellation();
+        } else {
+            constView.classList.add('hidden');
+            detailView.classList.remove('hidden');
+            renderTechCommissionDetail(adm.techSelectedTheme);
+        }
+    }
+
+    function renderTechConstellation() {
+        const stage = document.getElementById('adm-tech-constellation-stage');
+        if (!stage) return;
+
+        const themes = CFG.THEMATIQUES;
+        const total = themes.length;
+        const cx = 340, cy = 340, radius = 248;
+
+        let spokesHtml = `<circle class="constellation-orbit" cx="${cx}" cy="${cy}" r="${radius}" />`;
+        let readyCount = 0;
+
+        themes.forEach((t, i) => {
+            const phase = resolveEffectivePhase(t.id);
+            const top3 = adm.enriched.filter(p => p.thematique === t.id && p.statut === 'active' && p.arbitrage && p.arbitrage.retenue_top3);
+            const analyzed = top3.filter(p => p.arbitrage.decision || p.arbitrage.est_competence || p.arbitrage.coherent_financier).length;
+            const done = phase >= 4 && top3.length > 0 && analyzed === top3.length;
+            if (done) readyCount++;
+
+            const angle = (-90 + i * (360 / total)) * (Math.PI / 180);
+            const x = cx + radius * Math.cos(angle);
+            const y = cy + radius * Math.sin(angle);
+            spokesHtml += `<line class="constellation-spoke ${done ? 'active-theme' : ''}" x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" />`;
+        });
+
+        const nodesHtml = themes.map((t, i) => {
+            const angle = (-90 + i * (360 / total)) * (Math.PI / 180);
+            const leftPct = 50 + (radius / 680) * 100 * Math.cos(angle);
+            const topPct = 50 + (radius / 680) * 100 * Math.sin(angle);
+            const phase = resolveEffectivePhase(t.id);
+            const pMeta = CFG.PHASES_META[phase] || CFG.PHASES_META[1];
+            const top3 = adm.enriched.filter(p => p.thematique === t.id && p.statut === 'active' && p.arbitrage && p.arbitrage.retenue_top3);
+            const analyzed = top3.filter(p => p.arbitrage.decision || p.arbitrage.est_competence || p.arbitrage.coherent_financier).length;
+            const done = phase >= 4 && top3.length > 0 && analyzed === top3.length;
+
+            return `
+                <button type="button" data-tech-open-theme="${escapeHtml(t.id)}"
+                    style="left:${leftPct.toFixed(2)}%; top:${topPct.toFixed(2)}%; --node-color:${t.color};"
+                    class="constellation-node ${done ? 'contributed' : ''}">
+                    <div class="absolute -top-2 -right-2 shadow-sm">
+                        <span class="px-1.5 py-0.5 rounded-full text-xs font-extrabold border ${pMeta.badgeClass}">${escapeHtml(pMeta.short)}</span>
+                    </div>
+                    <div class="text-2xl leading-none mb-1">${t.icon}</div>
+                    <div class="text-xs font-bold text-slate-800 leading-tight line-clamp-2">${escapeHtml(t.shortLabel)}</div>
+                    <div class="mt-1 text-xs font-semibold ${done ? 'text-emerald-700' : 'text-slate-600'}">
+                        ${top3.length > 0 ? `${analyzed}/${top3.length} analysées` : 'Aucun Top 3'}
+                    </div>
+                </button>
+            `;
+        }).join('');
+
+        stage.innerHTML = `
+            <svg class="constellation-lines" viewBox="0 0 680 680">${spokesHtml}</svg>
+            <div class="constellation-center cursor-default">
+                <div class="text-xs uppercase tracking-widest text-amber-300 font-bold">Analyse technicien</div>
+                <div class="text-lg font-extrabold leading-tight my-0.5">12 Commissions</div>
+                <div class="text-xs text-indigo-100">${readyCount}/12 analysées</div>
+            </div>
+            ${nodesHtml}
+        `;
+
+        stage.querySelectorAll('[data-tech-open-theme]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                adm.techSelectedTheme = btn.getAttribute('data-tech-open-theme');
+                renderTechniciensPanel();
+            });
+        });
+    }
+
+    async function saveTechTop3Order(themeId, orderedTop3) {
+        for (let i = 0; i < orderedTop3.length; i++) {
+            const item = orderedTop3[i];
+            const arb = item.arbitrage || {};
+            await API.upsertArbitrageAdmin({
+                proposition_id: item.id,
+                thematique: themeId,
+                voix_pour_manuel: arb.voix_pour_manuel ?? null,
+                voix_contre_manuel: arb.voix_contre_manuel ?? null,
+                voix_abstention_manuel: arb.voix_abstention_manuel ?? null,
+                retenue_top3: true,
+                rang_commission: i + 1,
+                est_competence: arb.est_competence || '',
+                enjeux_servis: arb.enjeux_servis || [],
+                coherent_financier: arb.coherent_financier || '',
+                decision: arb.decision || '',
+                indicateurs_valides: arb.indicateurs_valides || '',
+                commentaire: arb.commentaire || ''
+            });
+        }
+    }
+
+    function renderTechCommissionDetail(themeId) {
+        const theme = CFG.getThemeById(themeId);
         const phase = resolveEffectivePhase(themeId);
         const pMeta = CFG.PHASES_META[phase] || CFG.PHASES_META[1];
 
+        document.getElementById('adm-tech-detail-title').textContent = `${theme.icon} ${theme.label}`;
         const badge = document.getElementById('adm-tech-phase-badge');
         badge.textContent = `${pMeta.short} · ${pMeta.title}`;
         badge.className = `px-3 py-1 rounded-full text-xs font-extrabold border ${pMeta.badgeClass}`;
 
-        const closeBtn = document.getElementById('btn-tech-close-to-p4');
-        closeBtn.classList.toggle('hidden', phase === 4);
+        document.getElementById('btn-tech-close-to-p4').classList.toggle('hidden', phase >= 4);
+        document.getElementById('btn-tech-publish-p5').classList.toggle('hidden', phase !== 4);
 
-        const listEl = document.getElementById('adm-tech-list');
+        const top3El = document.getElementById('adm-tech-top3-list');
+        const reserveWrap = document.getElementById('adm-tech-reserve-wrap');
+        const reserveEl = document.getElementById('adm-tech-reserve-list');
+
         if (phase < 4) {
-            listEl.innerHTML = `
+            top3El.innerHTML = `
                 <div class="p-8 rounded-2xl bg-white border-2 border-dashed border-sky-200 text-center space-y-3">
                     <div class="text-3xl">🔒</div>
-                    <h4 class="font-extrabold text-slate-900">Cette thématique est encore en ${escapeHtml(pMeta.short)} (${escapeHtml(pMeta.title)})</h4>
-                    <p class="text-xs text-slate-600 max-w-lg mx-auto">Pour ne pas perturber les élus pendant les votes en commission, la grille technique (Compétence EPCI, Cohérence financière, Décision) n’est accessible qu’une fois les votes clôturés en passant la thématique en <strong>Étape 4</strong>.</p>
+                    <h4 class="font-extrabold text-slate-900">Cette commission est encore en ${escapeHtml(pMeta.short)} (${escapeHtml(pMeta.title)})</h4>
+                    <p class="text-xs text-slate-600 max-w-lg mx-auto">Pour ne pas perturber les élus pendant les votes en commission, l’analyse technicien n’est accessible qu’une fois les votes clôturés en passant cette commission en <strong>Étape 4</strong>.</p>
                 </div>
             `;
+            reserveWrap.classList.add('hidden');
             return;
         }
 
-        const showAll = Boolean(document.getElementById('adm-tech-show-all')?.checked);
-        const items = adm.enriched
-            .filter(p => p.thematique === themeId && p.statut === 'active' && (p.communesCount > 0 || Number(p.origine_phase) === 3))
-            .filter(p => showAll || (p.arbitrage && p.arbitrage.retenue_top3))
+        const candidates = adm.enriched
+            .filter(p => p.thematique === themeId && p.statut === 'active' && (p.communesCount > 0 || Number(p.origine_phase) === 3 || (p.arbitrage && p.arbitrage.retenue_top3)));
+
+        const top3 = candidates
+            .filter(p => p.arbitrage && p.arbitrage.retenue_top3)
+            .sort((a, b) => Number(a.arbitrage.rang_commission || 99) - Number(b.arbitrage.rang_commission || 99));
+
+        const reserves = candidates
+            .filter(p => !(p.arbitrage && p.arbitrage.retenue_top3))
             .sort((a, b) => {
-                const aTop = Boolean(a.arbitrage && a.arbitrage.retenue_top3);
-                const bTop = Boolean(b.arbitrage && b.arbitrage.retenue_top3);
-                if (aTop !== bTop) return aTop ? -1 : 1;
-                if (aTop && bTop) return Number(a.arbitrage.rang_commission || 99) - Number(b.arbitrage.rang_commission || 99);
+                const aPour = (a.arbitrage && a.arbitrage.voix_pour_manuel !== null && a.arbitrage.voix_pour_manuel !== undefined)
+                    ? Number(a.arbitrage.voix_pour_manuel) : a.smartVotes.pour;
+                const bPour = (b.arbitrage && b.arbitrage.voix_pour_manuel !== null && b.arbitrage.voix_pour_manuel !== undefined)
+                    ? Number(b.arbitrage.voix_pour_manuel) : b.smartVotes.pour;
+                if (bPour !== aPour) return bPour - aPour;
                 return b.communesCount - a.communesCount;
             });
 
-        if (items.length === 0) {
-            listEl.innerHTML = '<div class="p-6 rounded-2xl bg-white border border-slate-200 text-center text-sm text-slate-600">Aucune action retenue en Top 3 sur cette thématique (cochez « Afficher aussi hors Top 3 » pour voir toutes les actions candidates).</div>';
-            return;
+        if (top3.length === 0) {
+            top3El.innerHTML = '<div class="p-6 rounded-2xl bg-white border border-dashed border-slate-300 text-center text-sm text-slate-600">Aucune action retenue en Top 3 pour le moment. Vous pouvez repêcher des propositions ci-dessous.</div>';
+        } else {
+            top3El.innerHTML = top3.map((p, idx) => {
+                const arb = p.arbitrage || {};
+                const pour = arb.voix_pour_manuel ?? p.smartVotes.pour;
+                const contre = arb.voix_contre_manuel ?? p.smartVotes.contre;
+                return `
+                    <div class="p-5 rounded-2xl bg-white border-2 border-sky-300 shadow-md space-y-4">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-2 mb-1">
+                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-400 text-slate-900">⭐ Top #${idx + 1}</span>
+                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-900">${p.communesCount} commune(s) · 👍 ${pour} / 👎 ${contre}</span>
+                                    <span class="text-xs text-slate-500">${escapeHtml(p.cout_investissement)}</span>
+                                </div>
+                                <h4 class="text-base font-extrabold text-slate-900">${escapeHtml(p.intitule)}</h4>
+                                <p class="text-xs text-slate-600 mt-1">${escapeHtml(p.description)}</p>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                ${idx > 0 ? `<button type="button" data-tech-up="${escapeHtml(p.id)}" title="Monter" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold">↑</button>` : ''}
+                                ${idx < top3.length - 1 ? `<button type="button" data-tech-down="${escapeHtml(p.id)}" title="Descendre" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold">↓</button>` : ''}
+                                <button type="button" data-tech-remove-top3="${escapeHtml(p.id)}" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold">✕ Retirer du Top 3</button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 pt-3 border-t border-slate-100 text-xs">
+                            <div>
+                                <label class="block font-bold text-slate-600 mb-1">1. Compétence EPCI</label>
+                                <select data-tech-comp="${escapeHtml(p.id)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white">
+                                    <option value="">--</option>
+                                    <option value="Oui" ${arb.est_competence === 'Oui' ? 'selected' : ''}>Oui</option>
+                                    <option value="Non" ${arb.est_competence === 'Non' ? 'selected' : ''}>Non</option>
+                                    <option value="À vérifier" ${arb.est_competence === 'À vérifier' ? 'selected' : ''}>À vérifier</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block font-bold text-slate-600 mb-1">2. Enjeux servis</label>
+                                <div class="flex flex-wrap gap-1.5">
+                                    ${CFG.ENJEUX_CCMVR.map(ej => {
+                                        const active = (arb.enjeux_servis || []).includes(ej);
+                                        return `<label class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border ${active ? 'bg-indigo-900 text-white border-indigo-900' : 'bg-white border-slate-200'} cursor-pointer">
+                                            <input type="checkbox" data-tech-enjeu="${escapeHtml(p.id)}" value="${escapeHtml(ej)}" ${active ? 'checked' : ''} class="hidden">
+                                            <span>${escapeHtml(ej)}</span>
+                                        </label>`;
+                                    }).join('')}
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-600 mb-1">3. Cohérence fin.</label>
+                                <select data-tech-fin="${escapeHtml(p.id)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white">
+                                    <option value="">--</option>
+                                    <option value="Oui" ${arb.coherent_financier === 'Oui' ? 'selected' : ''}>Oui</option>
+                                    <option value="À redimensionner" ${arb.coherent_financier === 'À redimensionner' ? 'selected' : ''}>À redimensionner</option>
+                                    <option value="Non" ${arb.coherent_financier === 'Non' ? 'selected' : ''}>Non</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-600 mb-1">Décision</label>
+                                <select data-tech-dec="${escapeHtml(p.id)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white">
+                                    <option value="">--</option>
+                                    ${CFG.DECISIONS_COMMISSION.map(d => `<option value="${escapeHtml(d)}" ${arb.decision === d ? 'selected' : ''}>${escapeHtml(d)}</option>`).join('')}
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-600 mb-1">Échéance (Frise)</label>
+                                <select data-tech-ech="${escapeHtml(p.id)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white">
+                                    ${CFG.ECHEANCES.map(e => `<option value="${escapeHtml(e.value)}" ${p.echeance === e.value ? 'selected' : ''}>${escapeHtml(e.label)}</option>`).join('')}
+                                </select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                            <input type="text" data-tech-ind="${escapeHtml(p.id)}" value="${escapeHtml(arb.indicateurs_valides || p.indicateurs || '')}"
+                                placeholder="4. Indicateurs validés..." class="px-3 py-2 rounded-lg border border-slate-300 bg-white">
+                            <input type="text" data-tech-comm="${escapeHtml(p.id)}" value="${escapeHtml(arb.commentaire || '')}"
+                                placeholder="Avis technicien (faisabilité, réserve, service pilote)..." class="px-3 py-2 rounded-lg border border-slate-300 bg-white">
+                        </div>
+                        <div class="flex justify-end">
+                            <button type="button" data-save-tech="${escapeHtml(p.id)}" class="px-4 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-extrabold">
+                                💾 Enregistrer l’analyse technicien
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
         }
 
-        listEl.innerHTML = items.map((p, idx) => {
-            const arb = p.arbitrage || {};
-            const pour = arb.voix_pour_manuel ?? p.smartVotes.pour;
-            const contre = arb.voix_contre_manuel ?? p.smartVotes.contre;
-            return `
-                <div class="p-5 rounded-2xl bg-white border-2 ${arb.retenue_top3 ? 'border-sky-300 shadow-md' : 'border-slate-200'} space-y-4">
-                    <div class="flex flex-wrap items-start justify-between gap-3">
-                        <div>
+        reserveWrap.classList.remove('hidden');
+        if (reserves.length === 0) {
+            reserveEl.innerHTML = '<div class="text-xs text-slate-500 italic py-3">Aucune proposition de réserve disponible sur cette commission.</div>';
+        } else {
+            reserveEl.innerHTML = reserves.map((p, idx) => {
+                const arb = p.arbitrage || {};
+                const pour = arb.voix_pour_manuel ?? p.smartVotes.pour;
+                const contre = arb.voix_contre_manuel ?? p.smartVotes.contre;
+                return `
+                    <div class="p-4 rounded-2xl bg-white border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-2 mb-1">
-                                ${arb.retenue_top3 ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-400 text-slate-900">⭐ Top #${arb.rang_commission || (idx + 1)} Commission</span>` : '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600">Hors Top 3</span>'}
-                                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-900">${p.communesCount} commune(s) · 👍 ${pour} / 👎 ${contre}</span>
+                                <span class="px-2 py-0.5 rounded-full text-xs font-extrabold bg-slate-100 text-slate-700">Rang #${idx + 4}</span>
+                                <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-900">${p.communesCount} commune(s) · 👍 ${pour} / 👎 ${contre}</span>
                                 <span class="text-xs text-slate-500">${escapeHtml(p.cout_investissement)} · ${escapeHtml(p.echeance)}</span>
                             </div>
-                            <h4 class="text-base font-extrabold text-slate-900">${escapeHtml(p.intitule)}</h4>
-                            <p class="text-xs text-slate-600 mt-1">${escapeHtml(p.description)}</p>
+                            <div class="font-bold text-sm text-slate-900">${escapeHtml(p.intitule)}</div>
+                            <div class="text-xs text-slate-600 line-clamp-2 mt-0.5">${escapeHtml(p.description)}</div>
                         </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-3 border-t border-slate-100 text-xs">
-                        <div>
-                            <label class="block font-bold text-slate-600 mb-1">1. Compétence EPCI</label>
-                            <select data-tech-comp="${escapeHtml(p.id)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white">
-                                <option value="">--</option>
-                                <option value="Oui" ${arb.est_competence === 'Oui' ? 'selected' : ''}>Oui</option>
-                                <option value="Non" ${arb.est_competence === 'Non' ? 'selected' : ''}>Non</option>
-                                <option value="À vérifier" ${arb.est_competence === 'À vérifier' ? 'selected' : ''}>À vérifier</option>
-                            </select>
-                        </div>
-                        <div class="sm:col-span-2">
-                            <label class="block font-bold text-slate-600 mb-1">2. Enjeux servis</label>
-                            <div class="flex flex-wrap gap-1.5">
-                                ${CFG.ENJEUX_CCMVR.map(ej => {
-                                    const active = (arb.enjeux_servis || []).includes(ej);
-                                    return `<label class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border ${active ? 'bg-indigo-900 text-white border-indigo-900' : 'bg-white border-slate-200'} cursor-pointer">
-                                        <input type="checkbox" data-tech-enjeu="${escapeHtml(p.id)}" value="${escapeHtml(ej)}" ${active ? 'checked' : ''} class="hidden">
-                                        <span>${escapeHtml(ej)}</span>
-                                    </label>`;
-                                }).join('')}
-                            </div>
-                        </div>
-                        <div>
-                            <label class="block font-bold text-slate-600 mb-1">3. Cohérence financière</label>
-                            <select data-tech-fin="${escapeHtml(p.id)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white">
-                                <option value="">--</option>
-                                <option value="Oui" ${arb.coherent_financier === 'Oui' ? 'selected' : ''}>Oui</option>
-                                <option value="À redimensionner" ${arb.coherent_financier === 'À redimensionner' ? 'selected' : ''}>À redimensionner</option>
-                                <option value="Non" ${arb.coherent_financier === 'Non' ? 'selected' : ''}>Non</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block font-bold text-slate-600 mb-1">Décision</label>
-                            <select data-tech-dec="${escapeHtml(p.id)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white">
-                                <option value="">--</option>
-                                ${CFG.DECISIONS_COMMISSION.map(d => `<option value="${escapeHtml(d)}" ${arb.decision === d ? 'selected' : ''}>${escapeHtml(d)}</option>`).join('')}
-                            </select>
-                        </div>
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                        <input type="text" data-tech-ind="${escapeHtml(p.id)}" value="${escapeHtml(arb.indicateurs_valides || p.indicateurs || '')}"
-                            placeholder="4. Indicateurs validés..." class="px-3 py-2 rounded-lg border border-slate-300 bg-white">
-                        <input type="text" data-tech-comm="${escapeHtml(p.id)}" value="${escapeHtml(arb.commentaire || '')}"
-                            placeholder="Commentaire technique (faisabilité, réserve, service pilote)..." class="px-3 py-2 rounded-lg border border-slate-300 bg-white">
-                    </div>
-                    <div class="flex justify-end">
-                        <button type="button" data-save-tech="${escapeHtml(p.id)}" class="px-4 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-extrabold">
-                            💾 Enregistrer l’arbitrage technique
+                        <button type="button" data-tech-draft="${escapeHtml(p.id)}" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shrink-0">
+                            ⬆️ Repêcher dans le Top 3
                         </button>
                     </div>
-                </div>
-            `;
-        }).join('');
+                `;
+            }).join('');
+        }
 
-        listEl.querySelectorAll('[data-tech-enjeu]').forEach(cb => cb.addEventListener('change', () => {
+        top3El.querySelectorAll('[data-tech-enjeu]').forEach(cb => cb.addEventListener('change', () => {
             const lbl = cb.closest('label');
             lbl.className = `inline-flex items-center gap-1 px-2.5 py-1 rounded-full border ${cb.checked ? 'bg-indigo-900 text-white border-indigo-900' : 'bg-white border-slate-200'} cursor-pointer`;
         }));
 
-        listEl.querySelectorAll('[data-save-tech]').forEach(btn => btn.addEventListener('click', async () => {
+        top3El.querySelectorAll('[data-tech-up], [data-tech-down]').forEach(btn => btn.addEventListener('click', async () => {
+            const pid = btn.getAttribute('data-tech-up') || btn.getAttribute('data-tech-down');
+            const isUp = btn.hasAttribute('data-tech-up');
+            const idx = top3.findIndex(x => x.id === pid);
+            const swapIdx = isUp ? idx - 1 : idx + 1;
+            if (idx < 0 || swapIdx < 0 || swapIdx >= top3.length) return;
+            const next = [...top3];
+            [next[idx], next[swapIdx]] = [next[swapIdx], next[idx]];
+            try {
+                await saveTechTop3Order(themeId, next);
+                window.CCMVR_APP.showToast('Ordre du Top 3 mis à jour.', 'success');
+                await loadData();
+            } catch (err) {
+                window.CCMVR_APP.showToast(err.message, 'error');
+            }
+        }));
+
+        top3El.querySelectorAll('[data-tech-remove-top3]').forEach(btn => btn.addEventListener('click', async () => {
+            const pid = btn.getAttribute('data-tech-remove-top3');
+            const item = top3.find(x => x.id === pid);
+            if (!item) return;
+            const arb = item.arbitrage || {};
+            try {
+                await API.upsertArbitrageAdmin({
+                    proposition_id: pid,
+                    thematique: themeId,
+                    voix_pour_manuel: arb.voix_pour_manuel ?? null,
+                    voix_contre_manuel: arb.voix_contre_manuel ?? null,
+                    voix_abstention_manuel: arb.voix_abstention_manuel ?? null,
+                    retenue_top3: false,
+                    rang_commission: null,
+                    est_competence: arb.est_competence || '',
+                    enjeux_servis: arb.enjeux_servis || [],
+                    coherent_financier: arb.coherent_financier || '',
+                    decision: arb.decision || '',
+                    indicateurs_valides: arb.indicateurs_valides || '',
+                    commentaire: arb.commentaire || ''
+                });
+                const remaining = top3.filter(x => x.id !== pid);
+                await saveTechTop3Order(themeId, remaining);
+                window.CCMVR_APP.showToast('Action retirée du Top 3. Vous pouvez repêcher une proposition de réserve.', 'info');
+                await loadData();
+            } catch (err) {
+                window.CCMVR_APP.showToast(err.message, 'error');
+            }
+        }));
+
+        reserveEl.querySelectorAll('[data-tech-draft]').forEach(btn => btn.addEventListener('click', async () => {
+            if (top3.length >= 3) {
+                window.CCMVR_APP.showToast('Le Top 3 contient déjà 3 actions. Retirez-en une d’abord.', 'warning');
+                return;
+            }
+            const pid = btn.getAttribute('data-tech-draft');
+            const item = reserves.find(x => x.id === pid);
+            if (!item) return;
+            const arb = item.arbitrage || {};
+            try {
+                await API.upsertArbitrageAdmin({
+                    proposition_id: pid,
+                    thematique: themeId,
+                    voix_pour_manuel: arb.voix_pour_manuel ?? null,
+                    voix_contre_manuel: arb.voix_contre_manuel ?? null,
+                    voix_abstention_manuel: arb.voix_abstention_manuel ?? null,
+                    retenue_top3: true,
+                    rang_commission: top3.length + 1,
+                    est_competence: arb.est_competence || '',
+                    enjeux_servis: arb.enjeux_servis || [],
+                    coherent_financier: arb.coherent_financier || '',
+                    decision: arb.decision || '',
+                    indicateurs_valides: arb.indicateurs_valides || '',
+                    commentaire: arb.commentaire || ''
+                });
+                window.CCMVR_APP.showToast('Proposition repêchée dans le Top 3 !', 'success');
+                await loadData();
+            } catch (err) {
+                window.CCMVR_APP.showToast(err.message, 'error');
+            }
+        }));
+
+        top3El.querySelectorAll('[data-save-tech]').forEach(btn => btn.addEventListener('click', async () => {
             const pid = btn.getAttribute('data-save-tech');
             const p = adm.enriched.find(x => x.id === pid) || {};
             const curArb = p.arbitrage || {};
@@ -1414,7 +1645,11 @@ window.CCMVR_ADMIN = (function () {
                 return el ? el.value : '';
             };
             const enjeux = Array.from(document.querySelectorAll(`[data-tech-enjeu="${CSS.escape(pid)}"]:checked`)).map(c => c.value);
+            const newEch = valStr(`[data-tech-ech="${CSS.escape(pid)}"]`);
             try {
+                if (newEch && newEch !== p.echeance) {
+                    await API.updatePropositionAdmin(pid, { echeance: newEch });
+                }
                 await API.upsertArbitrageAdmin({
                     proposition_id: pid,
                     thematique: themeId,
@@ -1430,7 +1665,7 @@ window.CCMVR_ADMIN = (function () {
                     indicateurs_valides: valStr(`[data-tech-ind="${CSS.escape(pid)}"]`),
                     commentaire: valStr(`[data-tech-comm="${CSS.escape(pid)}"]`)
                 });
-                window.CCMVR_APP.showToast('Arbitrage technique enregistré.', 'success');
+                window.CCMVR_APP.showToast('Analyse technicien enregistrée.', 'success');
                 await loadData();
             } catch (err) {
                 window.CCMVR_APP.showToast(err.message, 'error');
@@ -1803,6 +2038,23 @@ window.CCMVR_ADMIN = (function () {
         });
         document.getElementById('btn-admin-refresh').addEventListener('click', loadData);
 
+        const btnRotateCodes = document.getElementById('btn-adm-rotate-all-codes');
+        if (btnRotateCodes) {
+            btnRotateCodes.addEventListener('click', async () => {
+                if (!confirm('Régénérer aléatoirement les 14 codes communes et les 12 codes commissions ?\n\nLes anciens codes cesseront immédiatement de fonctionner.')) return;
+                btnRotateCodes.disabled = true;
+                try {
+                    const res = await API.rotateAllCodesAdmin();
+                    await loadData();
+                    window.CCMVR_APP.showToast(`${res.commune_codes_rotated || 14} codes communes et ${res.commission_codes_rotated || 12} codes commissions régénérés.`, 'success');
+                } catch (err) {
+                    window.CCMVR_APP.showToast(err.message, 'error');
+                } finally {
+                    btnRotateCodes.disabled = false;
+                }
+            });
+        }
+
         const bindF = (id, key) => document.getElementById(id).addEventListener('change', e => { adm.filters[key] = e.target.value; applyFilters(); });
         bindF('adm-filter-commune', 'commune');
         bindF('adm-filter-theme', 'thematique');
@@ -1831,29 +2083,67 @@ window.CCMVR_ADMIN = (function () {
             adm.raw.config = await API.saveConfigAdmin({ mode_pilotage: 'dates' });
             renderPilotage();
         });
-        [1, 2, 3, 4].forEach(n => {
+        [1, 2, 3, 4, 5].forEach(n => {
             const btn = document.getElementById(`adm-global-p${n}`);
             if (!btn) return;
             btn.addEventListener('click', async () => {
                 const updates = { mode_pilotage: 'manuel', phase_globale: n };
-                if (n === 4) updates.commission_live_open = false;
+                if (n >= 4) updates.commission_live_open = false;
                 adm.raw.config = await API.saveConfigAdmin(updates);
                 renderPilotage();
+                renderTechniciensPanel();
                 window.CCMVR_APP.showToast(`Tout le territoire basculé en Étape ${n}.`, 'success');
             });
         });
 
-        // Étape 4 Techniciens
-        document.getElementById('adm-tech-theme-select').addEventListener('change', renderTechniciensPanel);
-        document.getElementById('adm-tech-show-all').addEventListener('change', renderTechniciensPanel);
+        // Étape 4 Analyse technicien (Constellation + Détail + Repêchage)
+        document.getElementById('btn-tech-back-constellation').addEventListener('click', () => {
+            adm.techSelectedTheme = null;
+            renderTechniciensPanel();
+        });
+        document.getElementById('btn-tech-all-p4').addEventListener('click', async () => {
+            try {
+                adm.raw.config = await API.saveConfigAdmin({ mode_pilotage: 'manuel', phase_globale: 4, phase_overrides: {}, commission_live_open: false });
+                window.CCMVR_APP.showToast('Toutes les commissions sont passées en Étape 4 (Analyse technicien).', 'success');
+                renderPilotage();
+                renderTechniciensPanel();
+            } catch (err) {
+                window.CCMVR_APP.showToast(err.message, 'error');
+            }
+        });
+        document.getElementById('btn-tech-all-p5').addEventListener('click', async () => {
+            if (!confirm('Publier le Plan de mandat définitif (Étape 5) pour toutes les commissions ? Les avis techniques deviendront visibles aux élus.')) return;
+            try {
+                adm.raw.config = await API.saveConfigAdmin({ mode_pilotage: 'manuel', phase_globale: 5, phase_overrides: {}, commission_live_open: false });
+                window.CCMVR_APP.showToast('Plan de mandat définitif (Étape 5) publié !', 'success');
+                renderPilotage();
+                renderTechniciensPanel();
+            } catch (err) {
+                window.CCMVR_APP.showToast(err.message, 'error');
+            }
+        });
         document.getElementById('btn-tech-close-to-p4').addEventListener('click', async () => {
-            const themeId = document.getElementById('adm-tech-theme-select').value;
+            const themeId = adm.techSelectedTheme;
+            if (!themeId) return;
             const nextOv = { ...(adm.raw.config.phase_overrides || {}), [themeId]: 4 };
             const updates = { phase_overrides: nextOv };
             if (adm.raw.config.commission_live_theme === themeId) updates.commission_live_open = false;
             try {
                 adm.raw.config = await API.saveConfigAdmin(updates);
-                window.CCMVR_APP.showToast('Votes commission clôturés : thématique passée en Étape 4 (Techniciens).', 'success');
+                window.CCMVR_APP.showToast('Votes commission clôturés : passage en Étape 4 (Analyse technicien).', 'success');
+                renderTechniciensPanel();
+                renderPilotage();
+            } catch (err) {
+                window.CCMVR_APP.showToast(err.message, 'error');
+            }
+        });
+        document.getElementById('btn-tech-publish-p5').addEventListener('click', async () => {
+            const themeId = adm.techSelectedTheme;
+            if (!themeId) return;
+            const nextOv = { ...(adm.raw.config.phase_overrides || {}), [themeId]: 5 };
+            try {
+                adm.raw.config = await API.saveConfigAdmin({ phase_overrides: nextOv });
+                window.CCMVR_APP.showToast('Commission publiée dans le Plan de mandat définitif (Étape 5) !', 'success');
                 renderTechniciensPanel();
                 renderPilotage();
             } catch (err) {

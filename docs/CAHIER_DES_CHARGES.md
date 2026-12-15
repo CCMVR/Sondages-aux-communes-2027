@@ -1,12 +1,14 @@
-# Cahier des Charges — Enquête auprès des communes (Plan-guide 2026–2032, v2)
+# Cahier des Charges — Enquête auprès des communes (Plan-guide 2026–2032 · v4.0)
 
 ## 1. Contexte et problématique résolue
-Dans le cadre du **Plan-guide du mandat 2026–2032** de la CCMVR (pages 34–37), chaque commune doit présenter **3 propositions par thématique** pour alimenter les commissions au 1er semestre 2027.
+Dans le cadre du **Plan-guide du mandat 2026–2032** de la CCMVR (pages 34–37), chaque commune doit présenter **3 propositions par thématique** pour alimenter les commissions EPCI, avant analyse technicien et publication du plan de mandat définitif.
 
-Afin d'éviter la saisie de **504 textes libres isolés** (14 communes × 12 thématiques × 3 propositions) nécessitant un lourd retraitement manuel par les services, l'application met en œuvre une **méthode outillée en 3 étapes autour d'un catalogue territorial unique** :
-1. **Boîte à idées individuelle** : les élus déposent leurs idées structurées en ligne.
-2. **Consolidation en assemblée communale** : chaque commune choisit son panier de 3 idées dans le catalogue commun unique du territoire (fusion des doublons à la source).
-3. **Arbitrage en commission EPCI** : classement automatique par nombre de communes soutenant chaque idée, vote en séance et passage dans la grille d'analyse (page 35).
+L’application met en œuvre une **démarche cloisonnée en 5 étapes** (5 phases pilotées depuis l’Administration) :
+1. **Boîte à idées individuelle (Phase 1)** : chaque élu dépose ses idées structurées de son côté, en toute confidentialité.
+2. **Sélection en conseil municipal (Phase 2)** : chaque commune examine uniquement ses propres idées (anonymisées), vote en Pour/Contre/Abstention et voit son Top 3 se classer et s’enregistrer automatiquement.
+3. **Arbitrage en commission EPCI (Phase 3)** : chaque commission étudie uniquement les Top 3 remontés par les communes sur sa thématique pour élire son Top 3 communautaire.
+4. **Analyse technicien (Phase 4)** : après clôture des votes, les services techniques instruisent la grille d’analyse (slide 35) depuis une vue constellation en Admin (avec possibilité de repêcher les propositions #4, #5…), tandis que les élus voient le Top 3 retenu en lecture seule.
+5. **Plan de mandat définitif (Phase 5)** : les élus consultent les 3 axes définitifs par commission (avec avis techniques) ainsi que la frise chronologique dynamique Début / Milieu / Fin de mandat.
 
 ---
 
@@ -22,33 +24,40 @@ Eau Assainissement, Environnement-Énergie, Enfance jeunesse et solidarité, Spo
 
 ## 3. Règles métier détaillées par étape
 
-### Pilotage des étapes (Administration uniquement)
-- **Mode manuel global** : bascule en 1 clic sur Étape 1, 2 ou 3 pour tout le territoire.
-- **Mode automatique par dates** : passage automatique à l'Étape 2 puis à l'Étape 3 aux dates/heures programmées.
-- **Dérogation par thématique** : possibilité de forcer individuellement une thématique en Étape 1, 2 ou 3 selon le calendrier de chaque commission.
+### Pilotage des phases (Administration uniquement)
+- **Mode manuel global** : bascule en 1 clic sur Étape 1, 2, 3, 4 ou 5 pour tout le territoire.
+- **Mode automatique par dates** : passage automatique aux Phases 2, 3, 4 et 5 aux dates/heures programmées.
+- **Dérogation par thématique** : possibilité de forcer individuellement une thématique sur la phase 1, 2, 3, 4 ou 5.
 
-### Étape 1 — Boîte à idées individuelle
-- **Identification fluide** : sélection sur la carte SVG et panneau d'identification glissant sur le même écran, avec **normalisation sans accents ni tirets** (`Frédéric` = `Frederic`, `Jean-Luc` = `Jean Luc`) pour éviter les doublons de profils.
-- **Navigation** : bascule **Constellation / Vue liste** mémorisée et **brouillon automatique** du formulaire 3 étapes en `localStorage`.
-- **Quota** : **0 à 3 propositions** actives par élu et par thématique, non modifiables/supprimables par l'élu après envoi.
-- **Mode aveugle par défaut + aide anti-doublon** : l'élu ne voit que ses propres idées, avec une **suggestion discrète** si l'intitulé saisi se rapproche d'une idée existante, et un bouton *« Voir les propositions des autres élus en temps réel pour éviter les doublons »*.
+### Étape 1 — Boîte à idées individuelle (Phase 1)
+- **Identification fluide et confidentielle** : sélection sur la carte SVG et saisie Prénom + Nom sur le même écran, avec **normalisation sans accents ni tirets**. La liste des élus inscrits n’est jamais exposée publiquement.
+- **Navigation** : bascule **Constellation / Vue liste** mémorisée et **brouillon automatique** en `localStorage`.
+- **Quota & édition** : **0 à 3 propositions** actives par élu et par thématique, **modifiables et supprimables** par leur auteur tant que la thématique est en Phase 1.
+- **Cloisonnement strict** : l’élu ne voit que ses propres propositions.
 
-### Étape 2 — Consolidation en assemblée communale
-- **Catalogue unique neutre et anonyme** : toutes les idées actives du territoire (après fusion éventuelle des doublons par l'Admin) sont affichées **sans mention de l'auteur ni de la commune d'origine**.
-- **Consultation et validation simplifiée (sans code)** : tout le monde peut consulter le catalogue ; en assemblée communale, les élus composent directement leur **panier officiel de 3 idées** (rangs 1, 2, 3), renseignent le rapporteur/élus présents et valident via une confirmation simple au nom de l'assemblée communale.
+### Étape 2 — Sélection en conseil municipal (Phase 2)
+- **Accès protégé par code communal** : code propre à chaque commune (généré aléatoirement en base et géré dans *Admin → Pilotage & Codes*).
+- **Cloisonnement & anonymat** : le conseil municipal ne voit **que les propositions de sa propre commune**, sans nom d’auteur.
+- **Vote & enregistrement automatique du Top 3** : saisie des voix `Pour`, `Contre`, `Abstention` sur chaque idée ; reclassement dynamique automatique et sauvegarde immédiate du Top 3 en base (avec flèches `↑`/`↓` pour départager les égalités). Création/fusion d’actions en séance et mode plein écran vidéoprojecteur.
 
-### Étape 3 — Arbitrage en commission EPCI
-- **Agrégation automatique** : chaque idée affiche le nombre et la liste des communes qui l'ont retenue dans leur panier (*ex. 8 communes sur 14*).
-- **Double mode en séance** :
-  - **Vote smartphone en direct** (lorsque l'Admin ouvre la session live sur une thématique, accessible via QR Code `#commission=<theme>` ou depuis la constellation) : vote `Pour` / `Contre` / `Abstention` par idée.
-  - **Mode Animateur / Vidéoprojecteur (Admin)** : suivi temps réel des voix smartphones + saisie manuelle optionnelle + désignation du **Top 3 Commission** + remplissage de la **Grille d'analyse (page 35)** (Compétence CCMVR, Enjeux *Éthique / Ambition / Conviction / Exigence*, Cohérence financière, Décision, Indicateurs).
-- **Plan B Admin & Livret PDF** : l'Admin peut saisir/corriger le panier d'une commune (retour mairie par mail) et imprimer en 1 clic le **dossier complet Top 3 (Fiches Action slide 41)** d'une commission.
+### Étape 3 — Arbitrage en commission EPCI (Phase 3)
+- **Accès protégé par code commission** : code d’accès animateur par thématique (et QR Code direct `#commission=<theme>`).
+- **Périmètre strict** : la commission n’examine **que les idées retenues dans les Top 3 des communes** (plus les actions créées/fusionnées en commission), avec décompte automatique des soutiens communaux.
+- **Double mode en séance** : vote smartphone en direct (si ouvert par l’Admin) ou saisie manuelle `Pour` / `Contre` / `Abstention`, création/fusion d’actions, désignation et **réordonnancement du Top 3 communautaire** (rangs 1 à 3).
+
+### Étape 4 — Analyse technicien (Phase 4)
+- **Vue Élus (sans code)** : consultation en lecture seule du Top 3 retenu par chaque commission avec bandeau *« Analyse technicien en cours »* (avis techniques masqués).
+- **Vue Admin (2 comptes admins)** : onglet **🛠️ Étape 4 · Analyse technicien** avec **Constellation des 12 commissions**, accès au Top 3 (reclassement `↑`/`↓`, retrait, échéance, grille slide 35) et aux **propositions de réserve (#4, #5…)** avec repêchage en 1 clic dans le Top 3.
+
+### Étape 5 — Plan de mandat définitif & Frise chronologique (Phase 5)
+- **Accès après identification** : sur l’écran des thématiques, deux onglets permettent aux élus de consulter :
+  - **Plan de mandat (Constellation)** : les 3 axes définitifs par commission avec avis technicien complet.
+  - **Frise chronologique du mandat** : vue dynamique en 3 colonnes (**Début 2026–2027**, **Milieu 2028–2029**, **Fin 2030–2032**) filtrable par commission, avec ouverture de la fiche complète au clic.
 
 ---
 
-## 4. Contenu d'une fiche proposition (page 37)
+## 4. Contenu d’une fiche proposition (page 37)
 Formulaire guidé en 3 écrans rapides :
-1. **La proposition** : Q1 Intitulé (obligatoire, 80 car.), Q2 Contenu concret (obligatoire), Q3 Besoin & publics (obligatoire — double liste déroulante *Public cible* + *Type de besoin* avec option « Autre (préciser) » en écriture libre et précision facultative), Q4 Communes concernées (obligatoire : Notre commune / Plusieurs communes par pastilles / Toutes).
+1. **La proposition** : Q1 Intitulé (obligatoire, 80 car.), Q2 Contenu concret (obligatoire), Q3 Besoin & publics (obligatoire — *Public cible* + *Type de besoin* avec « Autre (préciser) »), Q4 Communes concernées (obligatoire : Notre commune / Plusieurs communes / Toutes).
 2. **Les moyens** : Q5 Coût investissement (obligatoire), Q6 Coût fonctionnement annuel (obligatoire), Q7 Financements possibles (facultatif + suggestions).
 3. **La mise en œuvre** : Q8 Acteurs à associer (facultatif, multi-choix + *Précisez*), Q9 Échéance (obligatoire : Début / Milieu / Fin de mandat), Q10 Indicateurs de réussite (facultatif).
-*(La Q11 « Rang 1 à 3 » est remplacée directement par l'ordre de sélection dans le panier communal à l'Étape 2).*

@@ -1,4 +1,4 @@
-// Logique principale côté Élus — Méthode en 3 étapes (Plan-guide CCMVR 2026-2032, v2)
+// Logique principale côté Élus & Animateurs — Démarche en 5 étapes (Plan-guide CCMVR 2026-2032, v4.0)
 window.CCMVR_APP = (function () {
     const CFG = window.CCMVR_CONFIG;
     const API = window.CCMVR_API;
@@ -15,6 +15,9 @@ window.CCMVR_APP = (function () {
         overviewByTheme: {},
         currentTheme: null,
         themesViewMode: localStorage.getItem(VIEW_MODE_KEY) || 'constellation',
+        themesPlanTab: 'constellation',
+        timelineItems: [],
+        timelineFilterTheme: '',
         deepLinkCommissionTheme: null,
         p1Mine: [],
         catalogItems: [],
@@ -487,7 +490,8 @@ window.CCMVR_APP = (function () {
             totalBasket += st.commune_basket_count;
             const contributed = (st.phase === 1 && st.my_propositions_count > 0)
                 || (st.phase === 2 && st.commune_basket_count > 0)
-                || (st.phase === 3 && st.commission_top3_count > 0);
+                || ((st.phase === 3 || st.phase === 4) && st.commission_top3_count > 0)
+                || st.phase === 5;
             if (contributed) activeCount++;
 
             const angle = (-90 + i * (360 / total)) * (Math.PI / 180);
@@ -510,7 +514,8 @@ window.CCMVR_APP = (function () {
             const isLive = liveTheme === t.id && st.phase === 3;
             const contributed = (st.phase === 1 && st.my_propositions_count > 0)
                 || (st.phase === 2 && st.commune_basket_count > 0)
-                || ((st.phase === 3 || st.phase === 4) && st.commission_top3_count > 0);
+                || ((st.phase === 3 || st.phase === 4) && st.commission_top3_count > 0)
+                || st.phase === 5;
 
             let subStatus = '';
             let phaseTag = '';
@@ -521,8 +526,11 @@ window.CCMVR_APP = (function () {
                 phaseTag = '<span class="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold">Ét. 2</span>';
                 subStatus = `Panier : ${st.commune_basket_count}/3 · ${st.territory_propositions_count} idées`;
             } else if (st.phase === 4) {
-                phaseTag = '<span class="px-1.5 py-0.5 rounded-full bg-sky-100 text-sky-900 text-xs font-extrabold">🔒 Ét. 4</span>';
-                subStatus = st.commission_top3_count > 0 ? 'Arbitrage techniciens' : 'Votes clos';
+                phaseTag = '<span class="px-1.5 py-0.5 rounded-full bg-sky-100 text-sky-900 text-xs font-extrabold">🛠️ Ét. 4</span>';
+                subStatus = st.commission_top3_count > 0 ? `Analyse technicien (${st.commission_top3_count}/3)` : 'Analyse technicien';
+            } else if (st.phase === 5) {
+                phaseTag = '<span class="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-900 text-xs font-extrabold">🎯 Ét. 5</span>';
+                subStatus = `Plan de mandat (${st.commission_top3_count || 0} axes)`;
             } else {
                 phaseTag = isLive
                     ? '<span class="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-xs font-extrabold animate-pulse">🔴 DIRECT</span>'
@@ -582,15 +590,18 @@ window.CCMVR_APP = (function () {
             const isLive = liveTheme === t.id && st.phase === 3;
             const contributed = (st.phase === 1 && st.my_propositions_count > 0)
                 || (st.phase === 2 && st.commune_basket_count > 0)
-                || ((st.phase === 3 || st.phase === 4) && st.commission_top3_count > 0);
+                || ((st.phase === 3 || st.phase === 4) && st.commission_top3_count > 0)
+                || st.phase === 5;
             const pMeta = CFG.PHASES_META[st.phase] || CFG.PHASES_META[1];
             const infoText = st.phase === 1
                 ? `Mes idées : ${st.my_propositions_count}/3`
                 : st.phase === 2
                     ? `Panier commune : ${st.commune_basket_count}/3 · ${st.territory_propositions_count} idées`
                     : st.phase === 4
-                        ? 'Votes clos · Arbitrage techniciens en cours'
-                        : (st.commission_top3_count > 0 ? 'Top 3 Commission validé' : `Séance Commission (${st.territory_propositions_count} idées)`);
+                        ? `Analyse technicien en cours (${st.commission_top3_count || 0} axes)`
+                        : st.phase === 5
+                            ? `Plan de mandat définitif (${st.commission_top3_count || 0} axes)`
+                            : (st.commission_top3_count > 0 ? 'Top 3 Commission validé' : `Séance Commission (${st.territory_propositions_count} idées)`);
 
             return `
                 <button type="button" data-list-open-theme="${escapeHtml(t.id)}"
@@ -616,9 +627,31 @@ window.CCMVR_APP = (function () {
     }
 
     function applyThemesViewMode() {
+        const hasPhase5 = CFG.THEMATIQUES.some(t => getPhaseForTheme(t.id) === 5);
+        const planTabs = document.getElementById('themes-plan-tabs');
+        if (planTabs) {
+            planTabs.classList.toggle('hidden', !hasPhase5);
+            if (!hasPhase5) state.themesPlanTab = 'constellation';
+        }
+
+        const isTimeline = hasPhase5 && state.themesPlanTab === 'timeline';
         const isList = state.themesViewMode === 'list';
-        document.getElementById('constellation-stage').classList.toggle('hidden', isList);
-        document.getElementById('themes-list-stage').classList.toggle('hidden', !isList);
+
+        document.getElementById('constellation-stage').classList.toggle('hidden', isTimeline || isList);
+        document.getElementById('themes-list-stage').classList.toggle('hidden', isTimeline || !isList);
+        const timelineStage = document.getElementById('themes-timeline-stage');
+        if (timelineStage) timelineStage.classList.toggle('hidden', !isTimeline);
+
+        const tabConst = document.getElementById('btn-themes-tab-constellation');
+        const tabTime = document.getElementById('btn-themes-tab-timeline');
+        if (tabConst && tabTime) {
+            tabConst.className = !isTimeline
+                ? 'px-4 py-2 rounded-xl text-xs font-extrabold bg-white text-ccmvr_indigo shadow-sm'
+                : 'px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900';
+            tabTime.className = isTimeline
+                ? 'px-4 py-2 rounded-xl text-xs font-extrabold bg-white text-ccmvr_indigo shadow-sm'
+                : 'px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900';
+        }
 
         const btnConst = document.getElementById('btn-view-constellation');
         const btnList = document.getElementById('btn-view-list');
@@ -634,8 +667,120 @@ window.CCMVR_APP = (function () {
 
     function setThemesViewMode(mode) {
         state.themesViewMode = mode;
+        state.themesPlanTab = 'constellation';
         localStorage.setItem(VIEW_MODE_KEY, mode);
         applyThemesViewMode();
+    }
+
+    async function setThemesPlanTab(tab) {
+        state.themesPlanTab = tab;
+        applyThemesViewMode();
+        if (tab === 'timeline') {
+            await loadAndRenderMandatTimeline();
+        }
+    }
+
+    async function loadAndRenderMandatTimeline() {
+        const colsEl = document.getElementById('timeline-columns');
+        const filtersEl = document.getElementById('timeline-commission-filters');
+        if (!colsEl || !filtersEl) return;
+        colsEl.innerHTML = '<div class="lg:col-span-3 py-10 text-center text-sm text-slate-600">Chargement de la frise chronologique du Plan de mandat...</div>';
+
+        try {
+            const data = await API.getPlanMandatDefinitif();
+            state.timelineItems = (data && data.items) ? data.items : [];
+            renderMandatTimeline();
+        } catch (err) {
+            colsEl.innerHTML = `<div class="lg:col-span-3 py-8 text-center text-sm text-rose-600">${escapeHtml(err.message)}</div>`;
+        }
+    }
+
+    function renderMandatTimeline() {
+        const filtersEl = document.getElementById('timeline-commission-filters');
+        const colsEl = document.getElementById('timeline-columns');
+        if (!filtersEl || !colsEl) return;
+
+        const items = state.timelineItems || [];
+        const countsByTheme = {};
+        items.forEach(it => { countsByTheme[it.thematique] = (countsByTheme[it.thematique] || 0) + 1; });
+
+        const filterPills = [
+            `<button type="button" data-tl-filter="" class="px-3 py-1.5 rounded-full text-xs font-extrabold border ${!state.timelineFilterTheme ? 'bg-ccmvr_indigo text-white border-ccmvr_indigo' : 'bg-white text-slate-700 border-slate-200 hover:border-ccmvr_indigo'}">Toutes (${items.length})</button>`,
+            ...CFG.THEMATIQUES.filter(t => countsByTheme[t.id] > 0 || getPhaseForTheme(t.id) === 5).map(t => {
+                const active = state.timelineFilterTheme === t.id;
+                const cnt = countsByTheme[t.id] || 0;
+                return `<button type="button" data-tl-filter="${escapeHtml(t.id)}" class="px-3 py-1.5 rounded-full text-xs font-bold border ${active ? 'bg-ccmvr_indigo text-white border-ccmvr_indigo' : 'bg-white text-slate-700 border-slate-200 hover:border-ccmvr_indigo'}">${t.icon} ${escapeHtml(t.shortLabel)} (${cnt})</button>`;
+            })
+        ].join('');
+        filtersEl.innerHTML = filterPills;
+
+        filtersEl.querySelectorAll('[data-tl-filter]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.timelineFilterTheme = btn.getAttribute('data-tl-filter') || '';
+                renderMandatTimeline();
+            });
+        });
+
+        const visible = state.timelineFilterTheme
+            ? items.filter(it => it.thematique === state.timelineFilterTheme)
+            : items;
+
+        if (visible.length === 0) {
+            colsEl.innerHTML = '<div class="lg:col-span-3 p-8 rounded-2xl bg-white border border-dashed border-slate-300 text-center text-sm text-slate-600">Aucune action publiée pour cette sélection pour le moment.</div>';
+            return;
+        }
+
+        const periods = [
+            { value: 'Début de mandat (2026-2027)', title: 'Début de mandat', years: '2026–2027', headerClass: 'bg-emerald-600 text-white', borderClass: 'border-emerald-200 bg-emerald-50/40' },
+            { value: 'Milieu de mandat (2028-2029)', title: 'Milieu de mandat', years: '2028–2029', headerClass: 'bg-amber-500 text-white', borderClass: 'border-amber-200 bg-amber-50/40' },
+            { value: 'Fin de mandat (2030-2032)', title: 'Fin de mandat', years: '2030–2032', headerClass: 'bg-ccmvr_indigo text-white', borderClass: 'border-indigo-200 bg-indigo-50/40' }
+        ];
+
+        colsEl.innerHTML = periods.map(per => {
+            const list = visible.filter(it => it.echeance === per.value);
+            return `
+                <div class="rounded-2xl border-2 ${per.borderClass} overflow-hidden flex flex-col">
+                    <div class="${per.headerClass} px-4 py-3 flex items-center justify-between">
+                        <div>
+                            <div class="text-xs font-bold uppercase tracking-wider opacity-90">${per.years}</div>
+                            <div class="text-base font-extrabold">${per.title}</div>
+                        </div>
+                        <span class="px-2.5 py-0.5 rounded-full bg-white/20 text-xs font-extrabold">${list.length}</span>
+                    </div>
+                    <div class="p-3 space-y-2.5 flex-1">
+                        ${list.length === 0
+                            ? '<div class="text-xs text-slate-500 italic py-6 text-center">Aucune action programmée sur cette période</div>'
+                            : list.map(it => {
+                                const th = CFG.getThemeById(it.thematique);
+                                return `
+                                    <button type="button" data-tl-open-prop="${escapeHtml(it.id)}"
+                                        class="w-full text-left p-3.5 rounded-xl bg-white border border-slate-200 hover:border-ccmvr_indigo shadow-sm hover:shadow transition-all space-y-1.5">
+                                        <div class="flex flex-wrap items-center justify-between gap-1.5">
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-800">
+                                                ${th.icon} ${escapeHtml(th.shortLabel)}
+                                            </span>
+                                            <span class="px-2 py-0.5 rounded-full text-xs font-extrabold bg-amber-100 text-amber-900">Axe #${it.rang_commission || '-'}</span>
+                                        </div>
+                                        <div class="font-extrabold text-sm text-slate-900 leading-snug">${escapeHtml(it.intitule)}</div>
+                                        <div class="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                                            <span>${escapeHtml(it.cout_investissement)}</span>
+                                            ${it.decision ? `<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 font-bold border border-emerald-200">${escapeHtml(it.decision)}</span>` : ''}
+                                        </div>
+                                    </button>
+                                `;
+                            }).join('')}
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        colsEl.querySelectorAll('[data-tl-open-prop]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const pid = btn.getAttribute('data-tl-open-prop');
+                const prop = (state.timelineItems || []).find(x => x.id === pid);
+                if (prop) openPropDetailModal(prop, 'p5_plan');
+            });
+        });
     }
 
     // --- Synthèse personnelle ---
@@ -721,12 +866,15 @@ window.CCMVR_APP = (function () {
         document.getElementById('hub-phase-1').classList.toggle('hidden', phase !== 1);
         document.getElementById('hub-phase-2').classList.toggle('hidden', phase !== 2);
         document.getElementById('hub-phase-3').classList.toggle('hidden', phase !== 3);
+        const p45El = document.getElementById('hub-phase-4-5');
+        if (p45El) p45El.classList.toggle('hidden', phase < 4);
 
         goToStep('step-theme-hub');
 
         if (phase === 1) await loadPhase1View();
         else if (phase === 2) await loadPhase2View();
-        else await loadPhase3View();
+        else if (phase === 3) await loadPhase3View();
+        else await loadPhase45View(phase);
     }
 
     // --- HUB PHASE 1 : Boîte à idées individuelle (100% confidentielle) ---
@@ -863,17 +1011,19 @@ window.CCMVR_APP = (function () {
         mergeBar.classList.toggle('hidden', state.p2MergeSelection.size < 2);
         document.getElementById('p2-merge-count').textContent = state.p2MergeSelection.size;
 
-        // Panier (3 emplacements)
+        // Panier (3 emplacements, calculé et enregistré automatiquement)
         document.getElementById('p2-basket-count').textContent = `${state.basketDraftIds.length} / 3`;
         const basketEl = document.getElementById('p2-basket-list');
         if (state.basketDraftIds.length === 0) {
-            basketEl.innerHTML = '<div class="text-xs text-slate-600 italic py-3">Aucune proposition sélectionnée dans le Top 3 de la commune.</div>';
+            basketEl.innerHTML = '<div class="text-xs text-slate-600 italic py-3">Saisissez les votes « Pour » ci-dessous : les 3 propositions en tête formeront automatiquement le Top 3 de la commune.</div>';
         } else {
             basketEl.innerHTML = state.basketDraftIds.map((id, idx) => {
                 const p = state.catalogItems.find(x => x.id === id);
                 if (!p) return '';
-                const voixTxt = (p.voix_commune_assemblee !== null && p.voix_commune_assemblee !== undefined)
-                    ? ` · ✋ ${p.voix_commune_assemblee} voix` : '';
+                const pPour = p.voix_commune_assemblee ?? 0;
+                const pContre = p.voix_commune_contre ?? 0;
+                const pAbst = p.voix_commune_abstention ?? 0;
+                const voixTxt = ` · 👍 ${pPour} · 👎 ${pContre} · ⚪ ${pAbst}`;
                 return `
                     <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-white border border-amber-200 shadow-sm">
                         <div class="flex items-center gap-2.5 min-w-0">
@@ -884,28 +1034,24 @@ window.CCMVR_APP = (function () {
                             </div>
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
-                            ${idx > 0 ? `<button type="button" data-basket-up="${idx}" class="px-2 py-1 rounded bg-slate-50 border border-slate-200 text-xs font-bold">↑</button>` : ''}
-                            ${idx < state.basketDraftIds.length - 1 ? `<button type="button" data-basket-down="${idx}" class="px-2 py-1 rounded bg-slate-50 border border-slate-200 text-xs font-bold">↓</button>` : ''}
-                            <button type="button" data-basket-remove="${escapeHtml(id)}" class="px-2 py-1 rounded bg-rose-100 text-rose-700 text-xs font-bold">✕</button>
+                            ${idx > 0 ? `<button type="button" data-basket-up="${idx}" title="Monter (départager égalité)" class="px-2 py-1 rounded bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold">↑</button>` : ''}
+                            ${idx < state.basketDraftIds.length - 1 ? `<button type="button" data-basket-down="${idx}" title="Descendre (départager égalité)" class="px-2 py-1 rounded bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold">↓</button>` : ''}
                         </div>
                     </div>
                 `;
             }).join('');
 
-            basketEl.querySelectorAll('[data-basket-up]').forEach(b => b.addEventListener('click', () => {
+            basketEl.querySelectorAll('[data-basket-up]').forEach(b => b.addEventListener('click', async () => {
                 const i = Number(b.getAttribute('data-basket-up'));
                 [state.basketDraftIds[i - 1], state.basketDraftIds[i]] = [state.basketDraftIds[i], state.basketDraftIds[i - 1]];
                 renderPhase2View();
+                await persistBasketOrderSilent();
             }));
-            basketEl.querySelectorAll('[data-basket-down]').forEach(b => b.addEventListener('click', () => {
+            basketEl.querySelectorAll('[data-basket-down]').forEach(b => b.addEventListener('click', async () => {
                 const i = Number(b.getAttribute('data-basket-down'));
                 [state.basketDraftIds[i + 1], state.basketDraftIds[i]] = [state.basketDraftIds[i], state.basketDraftIds[i + 1]];
                 renderPhase2View();
-            }));
-            basketEl.querySelectorAll('[data-basket-remove]').forEach(b => b.addEventListener('click', () => {
-                const pid = b.getAttribute('data-basket-remove');
-                state.basketDraftIds = state.basketDraftIds.filter(x => x !== pid);
-                renderPhase2View();
+                await persistBasketOrderSilent();
             }));
         }
 
@@ -930,10 +1076,12 @@ window.CCMVR_APP = (function () {
             const inBasket = state.basketDraftIds.includes(p.id);
             const rang = inBasket ? state.basketDraftIds.indexOf(p.id) + 1 : null;
             const checkedMerge = state.p2MergeSelection.has(p.id);
-            const voixVal = (p.voix_commune_assemblee !== null && p.voix_commune_assemblee !== undefined) ? p.voix_commune_assemblee : '';
+            const pourVal = (p.voix_commune_assemblee !== null && p.voix_commune_assemblee !== undefined) ? p.voix_commune_assemblee : '';
+            const contreVal = (p.voix_commune_contre !== null && p.voix_commune_contre !== undefined) ? p.voix_commune_contre : '';
+            const abstVal = (p.voix_commune_abstention !== null && p.voix_commune_abstention !== undefined) ? p.voix_commune_abstention : '';
             return `
                 <div class="p-4 rounded-2xl bg-white border-2 ${inBasket ? 'border-amber-400 ring-2 ring-amber-200/50' : 'border-slate-200'} shadow-sm space-y-3">
-                    <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                    <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
                         <div class="flex items-start gap-2.5 min-w-0 flex-1">
                             <input type="checkbox" data-p2-merge="${escapeHtml(p.id)}" ${checkedMerge ? 'checked' : ''}
                                 title="Sélectionner pour regrouper avec une autre idée"
@@ -950,18 +1098,24 @@ window.CCMVR_APP = (function () {
                             </div>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 shrink-0">
-                            <div class="inline-flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1">
-                                <span class="text-xs font-bold text-slate-600 mr-1">✋ Voix :</span>
-                                <button type="button" data-p2-vote-dec="${escapeHtml(p.id)}" class="w-6 h-6 rounded-lg bg-white border border-slate-200 text-xs font-extrabold hover:bg-slate-100">-</button>
-                                <input type="number" min="0" data-p2-vote-input="${escapeHtml(p.id)}" value="${escapeHtml(voixVal)}" placeholder="0"
-                                    class="w-12 text-center text-xs font-extrabold bg-white border border-slate-200 rounded-lg py-1">
-                                <button type="button" data-p2-vote-inc="${escapeHtml(p.id)}" class="w-6 h-6 rounded-lg bg-white border border-slate-200 text-xs font-extrabold hover:bg-slate-100">+</button>
+                            <div class="flex flex-wrap items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs">
+                                <label class="inline-flex items-center gap-1 font-bold text-emerald-700">
+                                    <span>👍</span>
+                                    <input type="number" min="0" data-p2-pour="${escapeHtml(p.id)}" value="${escapeHtml(pourVal)}" placeholder="0"
+                                        title="Voix Pour" class="w-12 text-center font-extrabold bg-white border border-emerald-200 rounded-lg py-1">
+                                </label>
+                                <label class="inline-flex items-center gap-1 font-bold text-rose-700">
+                                    <span>👎</span>
+                                    <input type="number" min="0" data-p2-contre="${escapeHtml(p.id)}" value="${escapeHtml(contreVal)}" placeholder="0"
+                                        title="Voix Contre" class="w-12 text-center font-extrabold bg-white border border-rose-200 rounded-lg py-1">
+                                </label>
+                                <label class="inline-flex items-center gap-1 font-bold text-slate-600">
+                                    <span>⚪</span>
+                                    <input type="number" min="0" data-p2-abst="${escapeHtml(p.id)}" value="${escapeHtml(abstVal)}" placeholder="0"
+                                        title="Abstentions" class="w-12 text-center font-extrabold bg-white border border-slate-200 rounded-lg py-1">
+                                </label>
                             </div>
                             <button type="button" data-p2-detail="${escapeHtml(p.id)}" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">Lire</button>
-                            <button type="button" data-p2-toggle="${escapeHtml(p.id)}"
-                                class="px-3.5 py-1.5 rounded-xl text-xs font-bold ${inBasket ? 'bg-amber-100 text-amber-900' : 'bg-indigo-900 text-white hover:bg-indigo-800'}">
-                                ${inBasket ? 'Retirer' : '+ Top 3'}
-                            </button>
                         </div>
                     </div>
                 </div>
@@ -975,13 +1129,6 @@ window.CCMVR_APP = (function () {
             });
         });
 
-        listEl.querySelectorAll('[data-p2-toggle]').forEach(btn => {
-            btn.addEventListener('click', e => {
-                e.stopPropagation();
-                toggleBasketProp(btn.getAttribute('data-p2-toggle'));
-            });
-        });
-
         listEl.querySelectorAll('[data-p2-merge]').forEach(cb => {
             cb.addEventListener('change', () => {
                 const pid = cb.getAttribute('data-p2-merge');
@@ -991,79 +1138,144 @@ window.CCMVR_APP = (function () {
             });
         });
 
-        const saveVote = async (pid, newVal) => {
+        const saveVoteDetail = async pid => {
             const code = state.communeCodeByCommune[state.commune] || '';
+            const parseVal = sel => {
+                const el = listEl.querySelector(sel);
+                if (!el || el.value === '') return null;
+                return Math.max(0, parseInt(el.value, 10) || 0);
+            };
+            const pour = parseVal(`[data-p2-pour="${CSS.escape(pid)}"]`);
+            const contre = parseVal(`[data-p2-contre="${CSS.escape(pid)}"]`);
+            const abst = parseVal(`[data-p2-abst="${CSS.escape(pid)}"]`);
+            const validePar = (document.getElementById('p2-valide-par')?.value || '').trim();
+            const prevTop3 = state.basketDraftIds.join(',');
+
             try {
-                const clean = newVal === '' || newVal === null ? null : Math.max(0, parseInt(newVal, 10) || 0);
-                await API.setCommuneVote(state.commune, state.currentTheme, code, pid, clean);
+                const res = await API.setCommuneVoteDetail(state.commune, state.currentTheme, code, pid, pour, contre, abst, validePar);
                 const it = state.catalogItems.find(x => x.id === pid);
-                if (it) it.voix_commune_assemblee = clean;
+                if (it) {
+                    it.voix_commune_assemblee = pour;
+                    it.voix_commune_contre = contre;
+                    it.voix_commune_abstention = abst;
+                }
+                state.basketDraftIds = Array.isArray(res && res.top3_ids) ? res.top3_ids : [];
+                state.catalogItems = [...state.catalogItems].sort((a, b) => {
+                    const diffPour = Number(b.voix_commune_assemblee || 0) - Number(a.voix_commune_assemblee || 0);
+                    if (diffPour !== 0) return diffPour;
+                    const netB = Number(b.voix_commune_assemblee || 0) - Number(b.voix_commune_contre || 0);
+                    const netA = Number(a.voix_commune_assemblee || 0) - Number(a.voix_commune_contre || 0);
+                    return netB - netA;
+                });
                 renderPhase2View();
+                refreshUserOverview();
+                if (state.basketDraftIds.join(',') !== prevTop3) {
+                    showToast('Top 3 communal mis à jour et enregistré automatiquement.', 'success');
+                }
             } catch (err) {
                 showToast(err.message, 'error');
             }
         };
 
-        listEl.querySelectorAll('[data-p2-vote-inc]').forEach(btn => btn.addEventListener('click', () => {
-            const pid = btn.getAttribute('data-p2-vote-inc');
-            const it = state.catalogItems.find(x => x.id === pid);
-            const cur = it && it.voix_commune_assemblee ? Number(it.voix_commune_assemblee) : 0;
-            saveVote(pid, cur + 1);
-        }));
-        listEl.querySelectorAll('[data-p2-vote-dec]').forEach(btn => btn.addEventListener('click', () => {
-            const pid = btn.getAttribute('data-p2-vote-dec');
-            const it = state.catalogItems.find(x => x.id === pid);
-            const cur = it && it.voix_commune_assemblee ? Number(it.voix_commune_assemblee) : 0;
-            saveVote(pid, Math.max(0, cur - 1));
-        }));
-        listEl.querySelectorAll('[data-p2-vote-input]').forEach(inp => inp.addEventListener('change', () => {
-            saveVote(inp.getAttribute('data-p2-vote-input'), inp.value);
-        }));
+        listEl.querySelectorAll('[data-p2-pour], [data-p2-contre], [data-p2-abst]').forEach(inp => {
+            inp.addEventListener('change', () => {
+                const pid = inp.getAttribute('data-p2-pour') || inp.getAttribute('data-p2-contre') || inp.getAttribute('data-p2-abst');
+                if (pid) saveVoteDetail(pid);
+            });
+        });
     }
 
-    function toggleBasketProp(propId) {
-        if (state.basketDraftIds.includes(propId)) {
-            state.basketDraftIds = state.basketDraftIds.filter(id => id !== propId);
-        } else {
-            if (state.basketDraftIds.length >= CFG.MAX_PANIER_COMMUNE) {
-                showToast('Votre panier communal est limité à 3 propositions par thématique.', 'warning');
-                return;
-            }
-            state.basketDraftIds = [...state.basketDraftIds, propId];
-        }
-        renderPhase2View();
-    }
-
-    async function saveCommuneBasket() {
-        const confirmCb = document.getElementById('p2-confirm-assemblee');
-        if (confirmCb && !confirmCb.checked) {
-            showToast('Cochez la confirmation au nom du conseil municipal avant d’enregistrer.', 'warning');
-            return;
-        }
+    async function persistBasketOrderSilent() {
         const code = state.communeCodeByCommune[state.commune] || '';
-        const validePar = (document.getElementById('p2-valide-par').value || '').trim() || `${state.elu.prenom} ${state.elu.nom}`;
-        const btn = document.getElementById('p2-save-basket-btn');
-        const prev = btn.innerHTML;
-        btn.disabled = true;
-        btn.innerHTML = 'Enregistrement...';
+        if (!code || state.basketDraftIds.length === 0) return;
+        const validePar = (document.getElementById('p2-valide-par')?.value || '').trim() || (state.elu ? `${state.elu.prenom} ${state.elu.nom}` : 'Vote conseil municipal');
         try {
-            await API.saveCommuneBasket(
-                state.commune,
-                state.currentTheme,
-                code,
-                state.basketDraftIds,
-                validePar
-            );
-            if (typeof window.confetti === 'function') {
-                window.confetti({ particleCount: 65, spread: 60, origin: { y: 0.7 } });
-            }
-            showToast(`Top 3 officiel de ${state.commune} enregistré (${state.basketDraftIds.length}/3) !`, 'success');
-            await Promise.all([loadPhase2View(), refreshUserOverview()]);
+            await API.saveCommuneBasket(state.commune, state.currentTheme, code, state.basketDraftIds, validePar);
+            await refreshUserOverview();
+            showToast('Ordre du Top 3 enregistré automatiquement.', 'success');
         } catch (err) {
             showToast(err.message, 'error');
-        } finally {
-            btn.disabled = false;
-            btn.innerHTML = prev;
+        }
+    }
+
+    // --- HUB PHASES 4 & 5 : Top 3 retenu (lecture seule en Étape 4 / Plan de mandat en Étape 5) ---
+    async function loadPhase45View(phase) {
+        const banner = document.getElementById('p45-banner');
+        const listEl = document.getElementById('p45-items-list');
+        if (!banner || !listEl) return;
+
+        if (phase === 4) {
+            banner.innerHTML = `
+                <div class="p-4 sm:p-5 rounded-2xl bg-sky-50 border border-sky-200 flex items-start gap-3">
+                    <div class="text-2xl shrink-0">🛠️</div>
+                    <div>
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-sky-800">Étape 4 · Analyse technicien en cours</div>
+                        <div class="text-sm font-bold text-slate-900 mt-0.5">Voici les actions retenues par la commission sur cette thématique.</div>
+                        <div class="text-xs text-slate-600 mt-0.5">Les avis techniques (compétence EPCI, cohérence financière, décision) sont en cours d’instruction et seront publiés à l’Étape 5.</div>
+                    </div>
+                </div>
+            `;
+        } else {
+            banner.innerHTML = `
+                <div class="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-rose-50 to-amber-50/70 border border-rose-200 flex items-start gap-3">
+                    <div class="text-2xl shrink-0">🎯</div>
+                    <div>
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-rose-800">Étape 5 · Plan de mandat définitif 2026–2032</div>
+                        <div class="text-sm font-bold text-slate-900 mt-0.5">Les 3 axes définitifs retenus sur cette thématique (avec analyse technicien).</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        listEl.innerHTML = '<div class="py-8 text-center text-sm text-slate-600">Chargement des axes retenus...</div>';
+        try {
+            const data = await API.getCommissionPublicTop3(state.currentTheme);
+            const items = (data && data.items) ? data.items : [];
+            if (items.length === 0) {
+                listEl.innerHTML = '<div class="p-6 rounded-2xl bg-white border border-dashed border-slate-300 text-center text-sm text-slate-600">Aucun axe retenu en Top 3 sur cette commission pour le moment.</div>';
+                return;
+            }
+
+            listEl.innerHTML = items.map((p, idx) => {
+                const enjeux = (p.enjeux_servis && p.enjeux_servis.length) ? p.enjeux_servis.join(', ') : '';
+                const hasTech = phase === 5 && (p.decision || p.est_competence || p.coherent_financier || enjeux || p.commentaire);
+                return `
+                    <div class="p-5 rounded-2xl bg-white border-2 ${phase === 5 ? 'border-rose-200' : 'border-sky-200'} shadow-sm space-y-3">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div class="space-y-1 flex-1 min-w-0">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-400 text-slate-900">⭐ Axe #${p.rang_commission || (idx + 1)}</span>
+                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-900">${p.communes_count || 0} commune(s)</span>
+                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">${escapeHtml(p.cout_investissement)}</span>
+                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800">${escapeHtml(p.echeance)}</span>
+                                </div>
+                                <h4 class="text-base sm:text-lg font-extrabold text-slate-900">${escapeHtml(p.intitule)}</h4>
+                                <p class="text-xs sm:text-sm text-slate-600">${escapeHtml(p.description)}</p>
+                            </div>
+                            <button type="button" data-p45-detail="${escapeHtml(p.id)}" class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 shrink-0">Fiche complète</button>
+                        </div>
+                        ${hasTech ? `
+                            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
+                                <div><span class="text-slate-500">Compétence EPCI :</span> <strong>${escapeHtml(p.est_competence || '—')}</strong></div>
+                                <div><span class="text-slate-500">Cohérence fin. :</span> <strong>${escapeHtml(p.coherent_financier || '—')}</strong></div>
+                                <div><span class="text-slate-500">Décision :</span> <strong class="text-emerald-700">${escapeHtml(p.decision || '—')}</strong></div>
+                                <div><span class="text-slate-500">Enjeux :</span> <strong>${escapeHtml(enjeux || '—')}</strong></div>
+                                ${p.indicateurs_valides ? `<div class="sm:col-span-2 lg:col-span-4"><span class="text-slate-500">Indicateurs validés :</span> <strong>${escapeHtml(p.indicateurs_valides)}</strong></div>` : ''}
+                                ${p.commentaire ? `<div class="sm:col-span-2 lg:col-span-4 text-slate-700"><span class="text-slate-500">Avis technicien :</span> ${escapeHtml(p.commentaire)}</div>` : ''}
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            listEl.querySelectorAll('[data-p45-detail]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const prop = items.find(x => x.id === btn.getAttribute('data-p45-detail'));
+                    if (prop) openPropDetailModal(prop, phase === 5 ? 'p5_plan' : 'p4_public');
+                });
+            });
+        } catch (err) {
+            listEl.innerHTML = `<div class="p-6 rounded-2xl bg-rose-50 border border-rose-200 text-center text-sm text-rose-700">${escapeHtml(err.message)}</div>`;
         }
     }
 
@@ -1486,19 +1698,22 @@ window.CCMVR_APP = (function () {
         document.getElementById('detail-indicateurs').textContent = p.indicateurs || 'Non précisé';
 
         const bar = document.getElementById('detail-action-bar');
-        if (context === 'p2_catalog') {
-            const inBasket = state.basketDraftIds.includes(p.id);
+        if (context === 'p5_plan' && (p.decision || p.est_competence || p.coherent_financier || p.commentaire || (p.enjeux_servis && p.enjeux_servis.length))) {
+            const enjeux = (p.enjeux_servis && p.enjeux_servis.length) ? p.enjeux_servis.join(', ') : '—';
             bar.classList.remove('hidden');
             bar.innerHTML = `
-                <div class="text-sm font-bold">Top 3 de ${escapeHtml(state.commune)} (${state.basketDraftIds.length}/3)</div>
-                <button type="button" id="btn-detail-p2-toggle" class="px-5 py-2.5 rounded-xl font-bold text-xs ${inBasket ? 'bg-rose-500 text-white' : 'bg-ccmvr_orange text-white'}">
-                    ${inBasket ? 'Retirer du Top 3' : '+ Ajouter au Top 3 communal'}
-                </button>
+                <div class="w-full space-y-1.5 text-xs">
+                    <div class="font-extrabold uppercase tracking-wider text-sky-900">🛠️ Analyse technicien CCMVR</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                        <div>Compétence EPCI : <strong>${escapeHtml(p.est_competence || '—')}</strong></div>
+                        <div>Cohérence financière : <strong>${escapeHtml(p.coherent_financier || '—')}</strong></div>
+                        <div>Décision : <strong class="text-emerald-700">${escapeHtml(p.decision || '—')}</strong></div>
+                        <div>Enjeux : <strong>${escapeHtml(enjeux)}</strong></div>
+                    </div>
+                    ${p.indicateurs_valides ? `<div>Indicateurs validés : <strong>${escapeHtml(p.indicateurs_valides)}</strong></div>` : ''}
+                    ${p.commentaire ? `<div>Avis : ${escapeHtml(p.commentaire)}</div>` : ''}
+                </div>
             `;
-            document.getElementById('btn-detail-p2-toggle').addEventListener('click', () => {
-                toggleBasketProp(p.id);
-                document.getElementById('prop-detail-modal').classList.remove('active');
-            });
         } else {
             bar.classList.add('hidden');
             bar.innerHTML = '';
@@ -1935,6 +2150,8 @@ window.CCMVR_APP = (function () {
 
         document.getElementById('btn-view-constellation').addEventListener('click', () => setThemesViewMode('constellation'));
         document.getElementById('btn-view-list').addEventListener('click', () => setThemesViewMode('list'));
+        document.getElementById('btn-themes-tab-constellation').addEventListener('click', () => setThemesPlanTab('constellation'));
+        document.getElementById('btn-themes-tab-timeline').addEventListener('click', () => setThemesPlanTab('timeline'));
 
         document.getElementById('btn-open-my-summary').addEventListener('click', openMySummaryModal);
         document.getElementById('btn-close-summary').addEventListener('click', () => document.getElementById('summary-modal').classList.remove('active'));
@@ -2006,17 +2223,8 @@ window.CCMVR_APP = (function () {
         document.getElementById('btn-p2-open-merge').addEventListener('click', () => {
             openAnimateurActionModal(2, Array.from(state.p2MergeSelection));
         });
-        document.getElementById('btn-p2-autofill-top3').addEventListener('click', () => {
-            const top3 = [...state.catalogItems]
-                .sort((a, b) => (Number(b.voix_commune_assemblee || 0) - Number(a.voix_commune_assemblee || 0)))
-                .slice(0, 3)
-                .map(x => x.id);
-            state.basketDraftIds = top3;
-            renderPhase2View();
-            showToast('Top 3 pré-rempli selon les votes à main levée.', 'info');
-        });
         document.getElementById('p2-search-input').addEventListener('input', renderPhase2View);
-        document.getElementById('p2-save-basket-btn').addEventListener('click', saveCommuneBasket);
+        document.getElementById('p2-valide-par').addEventListener('change', persistBasketOrderSilent);
 
         // Phase 3 events (code commission + animateur)
         document.getElementById('p3-code-form').addEventListener('submit', async e => {

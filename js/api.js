@@ -1,4 +1,4 @@
-// Couche d'accès Supabase (RPC sécurisées v2 + Auth/CRUD Admin)
+// Couche d'accès Supabase (RPC sécurisées v4.0 + Auth/CRUD Admin)
 window.CCMVR_API = (function () {
     const { SUPABASE_URL, SUPABASE_KEY } = window.CCMVR_CONFIG;
 
@@ -35,10 +35,6 @@ window.CCMVR_API = (function () {
         return await callRpc('mandat2027_get_phases_state');
     }
 
-    async function getElusCommune(commune) {
-        return await callRpc('mandat2027_get_elus_commune', { p_commune: commune });
-    }
-
     async function upsertElu(commune, prenom, nom) {
         const rows = await callRpc('mandat2027_upsert_elu', {
             p_commune: commune,
@@ -60,21 +56,6 @@ window.CCMVR_API = (function () {
             p_commune: commune,
             p_thematique: thematique,
             p_elu_id: eluId
-        });
-    }
-
-    async function getTerritoryCatalog(thematique, eluId, commune) {
-        return await callRpc('mandat2027_get_territory_catalog', {
-            p_thematique: thematique,
-            p_elu_id: eluId,
-            p_commune: commune
-        });
-    }
-
-    async function toggleSoutienP1(eluId, propositionId) {
-        return await callRpc('mandat2027_toggle_soutien_p1', {
-            p_elu_id: eluId,
-            p_proposition_id: propositionId
         });
     }
 
@@ -150,6 +131,19 @@ window.CCMVR_API = (function () {
             p_code: code || '',
             p_proposition_id: propositionId,
             p_voix: voix === '' || voix === null || voix === undefined ? null : Number(voix)
+        });
+    }
+
+    async function setCommuneVoteDetail(commune, thematique, code, propositionId, pour, contre, abstention, validePar) {
+        return await callRpc('mandat2027_commune_set_vote_detail', {
+            p_commune: commune,
+            p_thematique: thematique,
+            p_code: code || '',
+            p_proposition_id: propositionId,
+            p_pour: pour === '' || pour === null || pour === undefined ? null : Number(pour),
+            p_contre: contre === '' || contre === null || contre === undefined ? null : Number(contre),
+            p_abstention: abstention === '' || abstention === null || abstention === undefined ? null : Number(abstention),
+            p_valide_par: validePar || ''
         });
     }
 
@@ -265,6 +259,16 @@ window.CCMVR_API = (function () {
         });
     }
 
+    async function getCommissionPublicTop3(thematique) {
+        return await callRpc('mandat2027_get_commission_public_top3', {
+            p_thematique: thematique
+        });
+    }
+
+    async function getPlanMandatDefinitif() {
+        return await callRpc('mandat2027_get_plan_mandat_definitif');
+    }
+
     // --- Administration ---
     async function signInAdmin(email, password) {
         const sb = getClient();
@@ -332,6 +336,10 @@ window.CCMVR_API = (function () {
             .single();
         if (error) throw normalizeError(error);
         return data;
+    }
+
+    async function rotateAllCodesAdmin() {
+        return await callRpc('mandat2027_admin_rotate_all_codes');
     }
 
     async function seedTestDataAdmin() {
@@ -419,18 +427,16 @@ window.CCMVR_API = (function () {
 
     return {
         getPhasesState,
-        getElusCommune,
         upsertElu,
         getUserOverview,
         getPhase1Mine,
-        getTerritoryCatalog,
-        toggleSoutienP1,
         addProposition,
         updateMyProposition,
         deleteMyProposition,
         verifyCommuneCode,
         getCommunePhase2Catalog,
         setCommuneVote,
+        setCommuneVoteDetail,
         communeCreateOrMergeAction,
         saveCommuneBasket,
         verifyCommissionCode,
@@ -440,12 +446,15 @@ window.CCMVR_API = (function () {
         commissionReorderTop3,
         commissionCreateOrMergeAction,
         getMySummary,
+        getCommissionPublicTop3,
+        getPlanMandatDefinitif,
         signInAdmin,
         signOutAdmin,
         fetchAllAdminData,
         saveConfigAdmin,
         updateCommuneCodeAdmin,
         updateCommissionCodeAdmin,
+        rotateAllCodesAdmin,
         seedTestDataAdmin,
         clearTestDataAdmin,
         resetAllDataAdmin,

@@ -1,4 +1,4 @@
-// Configuration centrale de l'application Plan-guide CCMVR 2026-2032 (v2)
+// Configuration centrale de l'application Plan-guide CCMVR 2026-2032 (v4.0)
 window.CCMVR_CONFIG = (function () {
     const SUPABASE_URL = 'https://bnloivgpihtsxydjkgyc.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_fbKnhaRTGyEX-5efiKHpuQ_PngXFvvt';
@@ -66,9 +66,17 @@ window.CCMVR_CONFIG = (function () {
             num: 4,
             short: 'Étape 4',
             deadline: 'Instruction technique',
-            title: 'Arbitrage techniciens CCMVR',
+            title: 'Analyse technicien',
             desc: 'Votes en commission clos. Les services techniques analysent la compétence EPCI, la cohérence financière et la faisabilité.',
             badgeClass: 'bg-sky-100 text-sky-900 border-sky-200'
+        },
+        5: {
+            num: 5,
+            short: 'Étape 5',
+            deadline: 'Plan de mandat',
+            title: 'Plan de mandat définitif',
+            desc: 'Découvrez les 3 axes retenus par commission et la frise chronologique du mandat 2026–2032.',
+            badgeClass: 'bg-rose-100 text-rose-900 border-rose-200'
         }
     };
 
@@ -109,7 +117,7 @@ window.CCMVR_CONFIG = (function () {
         {
             num: 4,
             icon: '🛠️',
-            title: 'Analyse technique & faisabilité',
+            title: 'Analyse technicien & faisabilité',
             period: 'Instruction services',
             actor: 'Techniciens de la CCMVR',
             desc: 'Les services techniques vérifient la réalisabilité de chaque idée : compétences de l’EPCI, intérêt pour toute la collectivité, faisabilité juridique, technique et financière.',
