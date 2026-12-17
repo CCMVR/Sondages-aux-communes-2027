@@ -25,6 +25,7 @@ window.CCMVR_APP = (function () {
         basketDraftIds: [],
         communeCodeByCommune: {},
         commissionCodeByTheme: {},
+        p2VoteTimers: {},
         p2MergeSelection: new Set(),
         p3MergeSelection: new Set(),
         animModalContext: null,
@@ -1212,7 +1213,7 @@ window.CCMVR_APP = (function () {
             });
         });
 
-        const saveVoteDetail = async pid => {
+        const saveVoteDetail = (pid, delayMs = 350) => {
             const code = state.communeCodeByCommune[state.commune] || '';
             const parseVal = sel => {
                 const el = listEl.querySelector(sel);
@@ -1223,41 +1224,48 @@ window.CCMVR_APP = (function () {
             const contre = parseVal(`[data-p2-contre="${CSS.escape(pid)}"]`);
             const abst = parseVal(`[data-p2-abst="${CSS.escape(pid)}"]`);
             const validePar = (document.getElementById('p2-valide-par')?.value || '').trim();
-            const prevTop3 = state.basketDraftIds.join(',');
 
-            try {
-                setP2SaveStatus('saving');
-                const res = await API.setCommuneVoteDetail(state.commune, state.currentTheme, code, pid, pour, contre, abst, validePar);
-                const it = state.catalogItems.find(x => x.id === pid);
-                if (it) {
-                    it.voix_commune_assemblee = pour;
-                    it.voix_commune_contre = contre;
-                    it.voix_commune_abstention = abst;
-                }
-                state.basketDraftIds = Array.isArray(res && res.top3_ids) ? res.top3_ids : [];
-                state.catalogItems = [...state.catalogItems].sort((a, b) => {
-                    const diffPour = Number(b.voix_commune_assemblee || 0) - Number(a.voix_commune_assemblee || 0);
-                    if (diffPour !== 0) return diffPour;
-                    const netB = Number(b.voix_commune_assemblee || 0) - Number(b.voix_commune_contre || 0);
-                    const netA = Number(a.voix_commune_assemblee || 0) - Number(a.voix_commune_contre || 0);
-                    return netB - netA;
-                });
-                renderPhase2View();
-                setP2SaveStatus('saved');
-                refreshUserOverview();
-                if (state.basketDraftIds.join(',') !== prevTop3) {
-                    showToast('Top 3 communal mis à jour et enregistré automatiquement.', 'success');
-                }
-            } catch (err) {
-                setP2SaveStatus('error');
-                showToast(err.message, 'error');
+            const it = state.catalogItems.find(x => x.id === pid);
+            if (it) {
+                it.voix_commune_assemblee = pour;
+                it.voix_commune_contre = contre;
+                it.voix_commune_abstention = abst;
             }
+            setP2SaveStatus('saving');
+
+            if (state.p2VoteTimers[pid]) clearTimeout(state.p2VoteTimers[pid]);
+            state.p2VoteTimers[pid] = setTimeout(async () => {
+                delete state.p2VoteTimers[pid];
+                const prevTop3 = state.basketDraftIds.join(',');
+                try {
+                    const res = await API.setCommuneVoteDetail(state.commune, state.currentTheme, code, pid, pour, contre, abst, validePar);
+                    state.basketDraftIds = Array.isArray(res && res.top3_ids) ? res.top3_ids : [];
+                    state.catalogItems = [...state.catalogItems].sort((a, b) => {
+                        const diffPour = Number(b.voix_commune_assemblee || 0) - Number(a.voix_commune_assemblee || 0);
+                        if (diffPour !== 0) return diffPour;
+                        const netB = Number(b.voix_commune_assemblee || 0) - Number(b.voix_commune_contre || 0);
+                        const netA = Number(a.voix_commune_assemblee || 0) - Number(a.voix_commune_contre || 0);
+                        return netB - netA;
+                    });
+                    renderPhase2View();
+                    setP2SaveStatus('saved');
+                    if (state.overviewByTheme[state.currentTheme]) {
+                        state.overviewByTheme[state.currentTheme].commune_basket_count = state.basketDraftIds.length;
+                    }
+                    if (state.basketDraftIds.join(',') !== prevTop3) {
+                        showToast('Top 3 communal mis à jour et enregistré automatiquement.', 'success');
+                    }
+                } catch (err) {
+                    setP2SaveStatus('error');
+                    showToast(err.message, 'error');
+                }
+            }, delayMs);
         };
 
         listEl.querySelectorAll('[data-p2-pour], [data-p2-contre], [data-p2-abst]').forEach(inp => {
             inp.addEventListener('change', () => {
                 const pid = inp.getAttribute('data-p2-pour') || inp.getAttribute('data-p2-contre') || inp.getAttribute('data-p2-abst');
-                if (pid) saveVoteDetail(pid);
+                if (pid) saveVoteDetail(pid, 0);
             });
         });
 
@@ -1270,7 +1278,7 @@ window.CCMVR_APP = (function () {
                 if (!inp) return;
                 const cur = inp.value === '' ? 0 : (parseInt(inp.value, 10) || 0);
                 inp.value = String(Math.max(0, cur + delta));
-                saveVoteDetail(pid);
+                saveVoteDetail(pid, 350);
             });
         });
     }

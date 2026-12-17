@@ -8,34 +8,19 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        ccmvr_indigo: '#42396B',
-                        ccmvr_anis: '#BDC106',
-                        ccmvr_orange: '#EA8E00',
-                        ccmvr_framboise: '#E4093B',
-                        ccmvr_jaune: '#FDCB02'
-                    }
-                }
-            }
-        };
-    </script>
+    <link rel="stylesheet" href="./css/tailwind.min.css?v=4.3">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
-    <link rel="stylesheet" href="./css/styles.css?v=4.2">
+    <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+    <link rel="stylesheet" href="./css/styles.css?v=4.3">
 </head>
 
 <body class="antialiased selection:bg-amber-200 selection:text-indigo-950">
     <div class="mesh-bg"></div>
 
     <!-- Header minimaliste fixe -->
-    <header class="w-full fixed top-0 left-0 z-50 bg-white/80 backdrop-blur-md border-b border-indigo-950/10">
+    <header class="w-full fixed top-0 left-0 z-50 bg-white/95 border-b border-indigo-950/10">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
                 <img src="./logo.png" alt="CCMVR" class="h-9 sm:h-10 object-contain shrink-0" onerror="this.style.display='none'">
@@ -1135,12 +1120,12 @@
 
     <div id="print-fiche-container" class="hidden"></div>
 
-    <script src="./js/config.js?v=4.2"></script>
-    <script src="./js/map-data.js?v=4.2"></script>
-    <script src="./js/api.js?v=4.2"></script>
-    <script src="./js/map-ui.js?v=4.2"></script>
-    <script src="./js/app.js?v=4.2"></script>
-    <script src="./js/admin.js?v=4.2"></script>
+    <script src="./js/config.js?v=4.3"></script>
+    <script src="./js/map-data.js?v=4.3"></script>
+    <script src="./js/api.js?v=4.3"></script>
+    <script src="./js/map-ui.js?v=4.3"></script>
+    <script src="./js/app.js?v=4.3"></script>
+    <script src="./js/admin.js?v=4.3"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             window.CCMVR_APP.init();

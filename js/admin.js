@@ -165,6 +165,25 @@ window.CCMVR_ADMIN = (function () {
         }
     }
 
+    function syncLocalArbitrage(savedRow) {
+        if (!savedRow || !savedRow.proposition_id) return;
+        const list = adm.raw.arbitrages_commission || [];
+        const idx = list.findIndex(a => a.proposition_id === savedRow.proposition_id);
+        if (idx >= 0) list[idx] = savedRow;
+        else list.push(savedRow);
+        adm.raw.arbitrages_commission = list;
+    }
+
+    function syncLocalProp(propId, fields) {
+        const p = (adm.raw.propositions || []).find(x => x.id === propId);
+        if (p && fields) Object.assign(p, fields);
+    }
+
+    function refreshLocalAdminView() {
+        enrichData();
+        applyFilters();
+    }
+
     async function loadData() {
         try {
             adm.raw = await API.fetchAllAdminData();
@@ -657,9 +676,11 @@ window.CCMVR_ADMIN = (function () {
                 const inp = commBody.querySelector(`[data-commune-code-inp="${CSS.escape(c)}"]`);
                 if (!inp || !inp.value.trim()) return;
                 try {
-                    await API.updateCommuneCodeAdmin(c, inp.value);
+                    const updated = await API.updateCommuneCodeAdmin(c, inp.value);
+                    const row = (adm.raw.commune_codes || []).find(x => x.commune === c);
+                    if (row && updated) row.code_acces = updated.code_acces;
                     window.CCMVR_APP.showToast(`Code de ${c} mis à jour.`, 'success');
-                    await loadData();
+                    renderCodesTables();
                 } catch (err) {
                     window.CCMVR_APP.showToast(err.message, 'error');
                 }
@@ -689,9 +710,11 @@ window.CCMVR_ADMIN = (function () {
                 const inp = commiBody.querySelector(`[data-commission-code-inp="${CSS.escape(th)}"]`);
                 if (!inp || !inp.value.trim()) return;
                 try {
-                    await API.updateCommissionCodeAdmin(th, inp.value);
+                    const updated = await API.updateCommissionCodeAdmin(th, inp.value);
+                    const row = (adm.raw.commission_codes || []).find(x => x.thematique === th);
+                    if (row && updated) row.code_acces = updated.code_acces;
                     window.CCMVR_APP.showToast('Code de commission mis à jour.', 'success');
-                    await loadData();
+                    renderCodesTables();
                 } catch (err) {
                     window.CCMVR_APP.showToast(err.message, 'error');
                 }
@@ -1412,7 +1435,7 @@ window.CCMVR_ADMIN = (function () {
         for (let i = 0; i < orderedTop3.length; i++) {
             const item = orderedTop3[i];
             const arb = item.arbitrage || {};
-            await API.upsertArbitrageAdmin({
+            const saved = await API.upsertArbitrageAdmin({
                 proposition_id: item.id,
                 thematique: themeId,
                 voix_pour_manuel: arb.voix_pour_manuel ?? null,
@@ -1427,6 +1450,7 @@ window.CCMVR_ADMIN = (function () {
                 indicateurs_valides: arb.indicateurs_valides || '',
                 commentaire: arb.commentaire || ''
             });
+            syncLocalArbitrage(saved);
         }
     }
 
@@ -1614,7 +1638,7 @@ window.CCMVR_ADMIN = (function () {
                 await saveTechTop3Order(themeId, next);
                 adm.techLastSavedAt = new Date();
                 window.CCMVR_APP.showToast('Ordre du Top 3 mis à jour.', 'success');
-                await loadData();
+                refreshLocalAdminView();
             } catch (err) {
                 window.CCMVR_APP.showToast(err.message, 'error');
             }
@@ -1626,7 +1650,7 @@ window.CCMVR_ADMIN = (function () {
             if (!item) return;
             const arb = item.arbitrage || {};
             try {
-                await API.upsertArbitrageAdmin({
+                const savedRemoved = await API.upsertArbitrageAdmin({
                     proposition_id: pid,
                     thematique: themeId,
                     voix_pour_manuel: arb.voix_pour_manuel ?? null,
@@ -1641,11 +1665,12 @@ window.CCMVR_ADMIN = (function () {
                     indicateurs_valides: arb.indicateurs_valides || '',
                     commentaire: arb.commentaire || ''
                 });
+                syncLocalArbitrage(savedRemoved);
                 const remaining = top3.filter(x => x.id !== pid);
                 await saveTechTop3Order(themeId, remaining);
                 adm.techLastSavedAt = new Date();
                 window.CCMVR_APP.showToast('Action retirée du Top 3. Vous pouvez repêcher une proposition de réserve.', 'info');
-                await loadData();
+                refreshLocalAdminView();
             } catch (err) {
                 window.CCMVR_APP.showToast(err.message, 'error');
             }
@@ -1661,7 +1686,7 @@ window.CCMVR_ADMIN = (function () {
             if (!item) return;
             const arb = item.arbitrage || {};
             try {
-                await API.upsertArbitrageAdmin({
+                const savedDraft = await API.upsertArbitrageAdmin({
                     proposition_id: pid,
                     thematique: themeId,
                     voix_pour_manuel: arb.voix_pour_manuel ?? null,
@@ -1676,9 +1701,10 @@ window.CCMVR_ADMIN = (function () {
                     indicateurs_valides: arb.indicateurs_valides || '',
                     commentaire: arb.commentaire || ''
                 });
+                syncLocalArbitrage(savedDraft);
                 adm.techLastSavedAt = new Date();
                 window.CCMVR_APP.showToast('Proposition repêchée dans le Top 3 !', 'success');
-                await loadData();
+                refreshLocalAdminView();
             } catch (err) {
                 window.CCMVR_APP.showToast(err.message, 'error');
             }
@@ -1697,8 +1723,9 @@ window.CCMVR_ADMIN = (function () {
             try {
                 if (newEch && newEch !== p.echeance) {
                     await API.updatePropositionAdmin(pid, { echeance: newEch });
+                    syncLocalProp(pid, { echeance: newEch });
                 }
-                await API.upsertArbitrageAdmin({
+                const savedTech = await API.upsertArbitrageAdmin({
                     proposition_id: pid,
                     thematique: themeId,
                     voix_pour_manuel: curArb.voix_pour_manuel ?? null,
@@ -1713,9 +1740,10 @@ window.CCMVR_ADMIN = (function () {
                     indicateurs_valides: valStr(`[data-tech-ind="${CSS.escape(pid)}"]`),
                     commentaire: valStr(`[data-tech-comm="${CSS.escape(pid)}"]`)
                 });
+                syncLocalArbitrage(savedTech);
                 adm.techLastSavedAt = new Date();
                 window.CCMVR_APP.showToast('Analyse technicien enregistrée.', 'success');
-                await loadData();
+                refreshLocalAdminView();
             } catch (err) {
                 window.CCMVR_APP.showToast(err.message, 'error');
             }

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CCMVR · Plan-guide du mandat 2026–2032 (v4.1)
+   CCMVR · Plan-guide du mandat 2026–2032 (v4.3)
    Charte officielle : Indigo #42396B · Anis #BDC106 · Orange #EA8E00 · Framboise #E4093B · Jaune #FDCB02
    ========================================================================== */
 
@@ -11,7 +11,7 @@
     --ccmvr-orange: #EA8E00;
     --ccmvr-framboise: #E4093B;
     --ccmvr-jaune: #FDCB02;
-    --surface-glass: rgba(255, 255, 255, 0.88);
+    --surface-glass: rgba(255, 255, 255, 0.96);
     --border-glass: rgba(66, 57, 107, 0.12);
 }
 
@@ -42,18 +42,10 @@ h1, h2, h3, h4, .font-display {
         radial-gradient(ellipse 55% 55% at 80% 88%, rgba(189, 193, 6, 0.11) 0%, transparent 60%),
         radial-gradient(ellipse 50% 45% at 15% 85%, rgba(228, 9, 59, 0.06) 0%, transparent 60%),
         #f7f8fc;
-    animation: meshShift 18s ease-in-out infinite alternate;
-}
-
-@keyframes meshShift {
-    0% { filter: hue-rotate(0deg); }
-    100% { filter: hue-rotate(4deg); }
 }
 
 .glass-card {
     background: var(--surface-glass);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
     border: 1px solid var(--border-glass);
     box-shadow:
         0 20px 50px -15px rgba(66, 57, 107, 0.12),
@@ -428,8 +420,6 @@ h1, h2, h3, h4, .font-display {
     position: fixed;
     inset: 0;
     background: rgba(15, 23, 42, 0.72);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
     z-index: 90;
     justify-content: center;
     align-items: center;
