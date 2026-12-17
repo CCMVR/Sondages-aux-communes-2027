@@ -1,4 +1,4 @@
-# Cahier des Charges — Enquête auprès des communes (Plan-guide 2026–2032 · v4.0)
+# Cahier des Charges — Enquête auprès des communes (Plan-guide 2026–2032 · v4.1)
 
 ## 1. Contexte et problématique résolue
 Dans le cadre du **Plan-guide du mandat 2026–2032** de la CCMVR (pages 34–37), chaque commune doit présenter **3 propositions par thématique** pour alimenter les commissions EPCI, avant analyse technicien et publication du plan de mandat définitif.
@@ -38,7 +38,7 @@ Eau Assainissement, Environnement-Énergie, Enfance jeunesse et solidarité, Spo
 ### Étape 2 — Sélection en conseil municipal (Phase 2)
 - **Accès protégé par code communal** : code propre à chaque commune (généré aléatoirement en base et géré dans *Admin → Pilotage & Codes*).
 - **Cloisonnement & anonymat** : le conseil municipal ne voit **que les propositions de sa propre commune**, sans nom d’auteur.
-- **Vote & enregistrement automatique du Top 3** : saisie des voix `Pour`, `Contre`, `Abstention` sur chaque idée ; reclassement dynamique automatique et sauvegarde immédiate du Top 3 en base (avec flèches `↑`/`↓` pour départager les égalités). Création/fusion d’actions en séance et mode plein écran vidéoprojecteur.
+- **Vote & enregistrement automatique du Top 3** : saisie des voix `Pour`, `Contre`, `Abstention` (clavier ou boutons `-`/`+`) sur chaque idée ; reclassement dynamique automatique et sauvegarde immédiate du Top 3 en base avec indicateur horodaté (et flèches `↑`/`↓` pour départager les égalités). Création/fusion d’actions en séance et mode plein écran vidéoprojecteur.
 
 ### Étape 3 — Arbitrage en commission EPCI (Phase 3)
 - **Accès protégé par code commission** : code d’accès animateur par thématique (et QR Code direct `#commission=<theme>`).
@@ -51,8 +51,8 @@ Eau Assainissement, Environnement-Énergie, Enfance jeunesse et solidarité, Spo
 
 ### Étape 5 — Plan de mandat définitif & Frise chronologique (Phase 5)
 - **Accès après identification** : sur l’écran des thématiques, deux onglets permettent aux élus de consulter :
-  - **Plan de mandat (Constellation)** : les 3 axes définitifs par commission avec avis technicien complet.
-  - **Frise chronologique du mandat** : vue dynamique en 3 colonnes (**Début 2026–2027**, **Milieu 2028–2029**, **Fin 2030–2032**) filtrable par commission, avec ouverture de la fiche complète au clic.
+  - **Plan de mandat (Constellation)** : les 3 axes définitifs par commission avec avis technicien complet et encart dépliable des propositions non retenues (avec motifs).
+  - **Frise chronologique du mandat** : vue dynamique en 3 colonnes (**Début 2026–2027**, **Milieu 2028–2029**, **Fin 2030–2032**) multi-filtrable par commission et par mot-clé, avec ouverture de la fiche complète au clic et **export/impression PDF A4 paysage**.
 
 ---
 

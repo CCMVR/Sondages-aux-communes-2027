@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CCMVR · Plan-guide du mandat 2026–2032 (v3.6)
+   CCMVR · Plan-guide du mandat 2026–2032 (v4.1)
    Charte officielle : Indigo #42396B · Anis #BDC106 · Orange #EA8E00 · Framboise #E4093B · Jaune #FDCB02
    ========================================================================== */
 
@@ -504,6 +504,8 @@ body.has-projector-fullscreen .step.active {
 @media print {
     body > *:not(#print-fiche-container) { display: none !important; }
     #print-fiche-container { display: block !important; position: static !important; width: 100% !important; background: #fff !important; color: #0f172a !important; }
+    #print-fiche-container.print-landscape { page: landscape; }
     .print-page-break { page-break-before: always; break-before: page; }
     @page { size: A4 portrait; margin: 14mm; }
+    @page landscape { size: A4 landscape; margin: 10mm; }
 }

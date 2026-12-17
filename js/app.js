@@ -1,4 +1,4 @@
-// Logique principale côté Élus & Animateurs — Démarche en 5 étapes (Plan-guide CCMVR 2026-2032, v4.0)
+// Logique principale côté Élus & Animateurs — Démarche en 5 étapes (Plan-guide CCMVR 2026-2032, v4.1)
 window.CCMVR_APP = (function () {
     const CFG = window.CCMVR_CONFIG;
     const API = window.CCMVR_API;
@@ -17,7 +17,8 @@ window.CCMVR_APP = (function () {
         themesViewMode: localStorage.getItem(VIEW_MODE_KEY) || 'constellation',
         themesPlanTab: 'constellation',
         timelineItems: [],
-        timelineFilterTheme: '',
+        timelineFilterThemes: new Set(),
+        timelineSearch: '',
         deepLinkCommissionTheme: null,
         p1Mine: [],
         catalogItems: [],
@@ -216,21 +217,35 @@ window.CCMVR_APP = (function () {
                 icon: '💡',
                 label: 'Boîte à idées',
                 deadline: 'Jusqu’au 31/01',
-                sub: '0 à 3 idées individuelles (confidentiel)'
+                sub: '0 à 3 idées individuelles'
             },
             {
                 num: 2,
                 icon: '🏛️',
-                label: 'Panier commune',
+                label: 'Conseil municipal',
                 deadline: ps.mode_pilotage === 'dates' && ps.date_debut_phase2 ? `Dès le ${fmt(ps.date_debut_phase2)}` : 'Jusqu’au 31/03',
-                sub: '3 choix par thématique en conseil municipal'
+                sub: 'Votes & Top 3 communal'
             },
             {
                 num: 3,
                 icon: '⚖️',
                 label: 'Commission EPCI',
                 deadline: ps.mode_pilotage === 'dates' && ps.date_debut_phase3 ? `Dès le ${fmt(ps.date_debut_phase3)}` : 'Printemps',
-                sub: 'Top 3 communautaire & grille d’analyse'
+                sub: 'Top 3 communautaire'
+            },
+            {
+                num: 4,
+                icon: '🛠️',
+                label: 'Analyse technicien',
+                deadline: ps.mode_pilotage === 'dates' && ps.date_debut_phase4 ? `Dès le ${fmt(ps.date_debut_phase4)}` : 'Instruction',
+                sub: 'Compétence & faisabilité'
+            },
+            {
+                num: 5,
+                icon: '🎯',
+                label: 'Plan de mandat',
+                deadline: ps.mode_pilotage === 'dates' && ps.date_debut_phase5 ? `Dès le ${fmt(ps.date_debut_phase5)}` : 'Restitution',
+                sub: '3 axes & frise 2026–2032'
             }
         ];
         el.innerHTML = steps.map(s => {
@@ -695,6 +710,16 @@ window.CCMVR_APP = (function () {
         }
     }
 
+    function getFilteredTimelineItems() {
+        const items = state.timelineItems || [];
+        const q = (state.timelineSearch || '').trim().toLowerCase();
+        return items.filter(it => {
+            if (state.timelineFilterThemes.size > 0 && !state.timelineFilterThemes.has(it.thematique)) return false;
+            if (q && !`${it.intitule} ${it.description} ${it.besoin_publics} ${it.decision || ''} ${it.commentaire || ''}`.toLowerCase().includes(q)) return false;
+            return true;
+        });
+    }
+
     function renderMandatTimeline() {
         const filtersEl = document.getElementById('timeline-commission-filters');
         const colsEl = document.getElementById('timeline-columns');
@@ -704,10 +729,11 @@ window.CCMVR_APP = (function () {
         const countsByTheme = {};
         items.forEach(it => { countsByTheme[it.thematique] = (countsByTheme[it.thematique] || 0) + 1; });
 
+        const allActive = state.timelineFilterThemes.size === 0;
         const filterPills = [
-            `<button type="button" data-tl-filter="" class="px-3 py-1.5 rounded-full text-xs font-extrabold border ${!state.timelineFilterTheme ? 'bg-ccmvr_indigo text-white border-ccmvr_indigo' : 'bg-white text-slate-700 border-slate-200 hover:border-ccmvr_indigo'}">Toutes (${items.length})</button>`,
+            `<button type="button" data-tl-filter="" class="px-3 py-1.5 rounded-full text-xs font-extrabold border ${allActive ? 'bg-ccmvr_indigo text-white border-ccmvr_indigo' : 'bg-white text-slate-700 border-slate-200 hover:border-ccmvr_indigo'}">Toutes (${items.length})</button>`,
             ...CFG.THEMATIQUES.filter(t => countsByTheme[t.id] > 0 || getPhaseForTheme(t.id) === 5).map(t => {
-                const active = state.timelineFilterTheme === t.id;
+                const active = state.timelineFilterThemes.has(t.id);
                 const cnt = countsByTheme[t.id] || 0;
                 return `<button type="button" data-tl-filter="${escapeHtml(t.id)}" class="px-3 py-1.5 rounded-full text-xs font-bold border ${active ? 'bg-ccmvr_indigo text-white border-ccmvr_indigo' : 'bg-white text-slate-700 border-slate-200 hover:border-ccmvr_indigo'}">${t.icon} ${escapeHtml(t.shortLabel)} (${cnt})</button>`;
             })
@@ -716,17 +742,22 @@ window.CCMVR_APP = (function () {
 
         filtersEl.querySelectorAll('[data-tl-filter]').forEach(btn => {
             btn.addEventListener('click', () => {
-                state.timelineFilterTheme = btn.getAttribute('data-tl-filter') || '';
+                const tid = btn.getAttribute('data-tl-filter') || '';
+                if (!tid) {
+                    state.timelineFilterThemes.clear();
+                } else if (state.timelineFilterThemes.has(tid)) {
+                    state.timelineFilterThemes.delete(tid);
+                } else {
+                    state.timelineFilterThemes.add(tid);
+                }
                 renderMandatTimeline();
             });
         });
 
-        const visible = state.timelineFilterTheme
-            ? items.filter(it => it.thematique === state.timelineFilterTheme)
-            : items;
+        const visible = getFilteredTimelineItems();
 
         if (visible.length === 0) {
-            colsEl.innerHTML = '<div class="lg:col-span-3 p-8 rounded-2xl bg-white border border-dashed border-slate-300 text-center text-sm text-slate-600">Aucune action publiée pour cette sélection pour le moment.</div>';
+            colsEl.innerHTML = '<div class="lg:col-span-3 p-8 rounded-2xl bg-white border border-dashed border-slate-300 text-center text-sm text-slate-600">Aucune action publiée ne correspond à vos filtres pour le moment.</div>';
             return;
         }
 
@@ -781,6 +812,68 @@ window.CCMVR_APP = (function () {
                 if (prop) openPropDetailModal(prop, 'p5_plan');
             });
         });
+    }
+
+    function printMandatTimeline() {
+        const visible = getFilteredTimelineItems();
+        if (visible.length === 0) {
+            showToast('Aucune action à imprimer sur la sélection actuelle.', 'warning');
+            return;
+        }
+        const periods = [
+            { value: 'Début de mandat (2026-2027)', title: 'Début de mandat (2026–2027)', color: '#059669' },
+            { value: 'Milieu de mandat (2028-2029)', title: 'Milieu de mandat (2028–2029)', color: '#d97706' },
+            { value: 'Fin de mandat (2030-2032)', title: 'Fin de mandat (2030–2032)', color: '#42396B' }
+        ];
+        const filterLabel = state.timelineFilterThemes.size > 0
+            ? Array.from(state.timelineFilterThemes).map(id => CFG.getThemeById(id).shortLabel).join(', ')
+            : 'Toutes les commissions';
+        const searchLabel = state.timelineSearch ? ` · Mot-clé : « ${state.timelineSearch} »` : '';
+
+        const cont = document.getElementById('print-fiche-container');
+        cont.classList.add('print-landscape');
+        cont.innerHTML = `
+            <div style="font-family: Inter, sans-serif; color: #1e293b;">
+                <div style="display:flex; justify-content:space-between; align-items:flex-end; border-bottom:3px solid #42396B; padding-bottom:8px; margin-bottom:14px;">
+                    <div>
+                        <div style="font-size:10px; font-weight:800; color:#EA8E00; text-transform:uppercase;">CCMVR · Plan-guide du mandat 2026–2032</div>
+                        <h1 style="font-size:18px; font-weight:800; color:#42396B; margin:2px 0;">Frise chronologique du Plan de mandat définitif</h1>
+                        <div style="font-size:11px; color:#475569;">Périmètre : ${escapeHtml(filterLabel)}${escapeHtml(searchLabel)} · ${visible.length} action(s)</div>
+                    </div>
+                    <div style="font-size:10px; color:#64748b;">Édité le ${new Date().toLocaleDateString('fr-FR')}</div>
+                </div>
+                <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; align-items:start;">
+                    ${periods.map(per => {
+                        const list = visible.filter(it => it.echeance === per.value);
+                        return `
+                            <div style="border:1.5px solid ${per.color}; border-radius:10px; overflow:hidden;">
+                                <div style="background:${per.color}; color:#fff; padding:8px 10px; font-weight:800; font-size:12px; display:flex; justify-content:space-between;">
+                                    <span>${escapeHtml(per.title)}</span>
+                                    <span>${list.length}</span>
+                                </div>
+                                <div style="padding:8px; display:flex; flex-direction:column; gap:8px;">
+                                    ${list.length === 0
+                                        ? '<div style="font-size:11px; color:#64748b; font-style:italic; padding:12px 0; text-align:center;">Aucune action</div>'
+                                        : list.map(it => {
+                                            const th = CFG.getThemeById(it.thematique);
+                                            return `
+                                                <div style="border:1px solid #cbd5e1; border-radius:8px; padding:7px 9px; background:#fff; break-inside:avoid;">
+                                                    <div style="font-size:10px; font-weight:700; color:#42396B; margin-bottom:2px;">${escapeHtml(th.shortLabel)} · Axe #${it.rang_commission || '-'}</div>
+                                                    <div style="font-size:11.5px; font-weight:800; color:#0f172a; margin-bottom:3px;">${escapeHtml(it.intitule)}</div>
+                                                    <div style="font-size:10px; color:#475569;">${escapeHtml(it.cout_investissement)}${it.decision ? ` · <strong>${escapeHtml(it.decision)}</strong>` : ''}</div>
+                                                </div>
+                                            `;
+                                        }).join('')}
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            </div>
+        `;
+        const cleanup = () => cont.classList.remove('print-landscape');
+        window.addEventListener('afterprint', cleanup, { once: true });
+        setTimeout(() => { window.print(); }, 60);
     }
 
     // --- Synthèse personnelle ---
@@ -1006,6 +1099,22 @@ window.CCMVR_APP = (function () {
         }
     }
 
+    function setP2SaveStatus(mode) {
+        const el = document.getElementById('p2-autosave-status');
+        if (!el) return;
+        if (mode === 'saving') {
+            el.className = 'text-xs font-semibold text-amber-700';
+            el.textContent = '⏳ Enregistrement…';
+        } else if (mode === 'saved') {
+            const hhmm = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+            el.className = 'text-xs font-semibold text-emerald-700';
+            el.textContent = `✓ Sauvegardé à ${hhmm}`;
+        } else if (mode === 'error') {
+            el.className = 'text-xs font-semibold text-rose-700';
+            el.textContent = '⚠️ Erreur d’enregistrement';
+        }
+    }
+
     function renderPhase2View() {
         const mergeBar = document.getElementById('p2-merge-bar');
         mergeBar.classList.toggle('hidden', state.p2MergeSelection.size < 2);
@@ -1098,22 +1207,28 @@ window.CCMVR_APP = (function () {
                             </div>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 shrink-0">
-                            <div class="flex flex-wrap items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs">
-                                <label class="inline-flex items-center gap-1 font-bold text-emerald-700">
-                                    <span>👍</span>
+                            <div class="flex flex-wrap items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 text-xs">
+                                <div class="inline-flex items-center gap-0.5 font-bold text-emerald-700" title="Voix Pour">
+                                    <span class="mr-0.5">👍</span>
+                                    <button type="button" data-p2-step-pid="${escapeHtml(p.id)}" data-p2-step-field="pour" data-p2-step-delta="-1" class="w-6 h-6 rounded-md bg-white border border-emerald-200 hover:bg-emerald-50 font-extrabold">-</button>
                                     <input type="number" min="0" data-p2-pour="${escapeHtml(p.id)}" value="${escapeHtml(pourVal)}" placeholder="0"
-                                        title="Voix Pour" class="w-12 text-center font-extrabold bg-white border border-emerald-200 rounded-lg py-1">
-                                </label>
-                                <label class="inline-flex items-center gap-1 font-bold text-rose-700">
-                                    <span>👎</span>
+                                        class="w-11 text-center font-extrabold bg-white border border-emerald-200 rounded-md py-1">
+                                    <button type="button" data-p2-step-pid="${escapeHtml(p.id)}" data-p2-step-field="pour" data-p2-step-delta="1" class="w-6 h-6 rounded-md bg-white border border-emerald-200 hover:bg-emerald-50 font-extrabold">+</button>
+                                </div>
+                                <div class="inline-flex items-center gap-0.5 font-bold text-rose-700" title="Voix Contre">
+                                    <span class="mr-0.5">👎</span>
+                                    <button type="button" data-p2-step-pid="${escapeHtml(p.id)}" data-p2-step-field="contre" data-p2-step-delta="-1" class="w-6 h-6 rounded-md bg-white border border-rose-200 hover:bg-rose-50 font-extrabold">-</button>
                                     <input type="number" min="0" data-p2-contre="${escapeHtml(p.id)}" value="${escapeHtml(contreVal)}" placeholder="0"
-                                        title="Voix Contre" class="w-12 text-center font-extrabold bg-white border border-rose-200 rounded-lg py-1">
-                                </label>
-                                <label class="inline-flex items-center gap-1 font-bold text-slate-600">
-                                    <span>⚪</span>
+                                        class="w-11 text-center font-extrabold bg-white border border-rose-200 rounded-md py-1">
+                                    <button type="button" data-p2-step-pid="${escapeHtml(p.id)}" data-p2-step-field="contre" data-p2-step-delta="1" class="w-6 h-6 rounded-md bg-white border border-rose-200 hover:bg-rose-50 font-extrabold">+</button>
+                                </div>
+                                <div class="inline-flex items-center gap-0.5 font-bold text-slate-600" title="Abstentions">
+                                    <span class="mr-0.5">⚪</span>
+                                    <button type="button" data-p2-step-pid="${escapeHtml(p.id)}" data-p2-step-field="abst" data-p2-step-delta="-1" class="w-6 h-6 rounded-md bg-white border border-slate-200 hover:bg-slate-100 font-extrabold">-</button>
                                     <input type="number" min="0" data-p2-abst="${escapeHtml(p.id)}" value="${escapeHtml(abstVal)}" placeholder="0"
-                                        title="Abstentions" class="w-12 text-center font-extrabold bg-white border border-slate-200 rounded-lg py-1">
-                                </label>
+                                        class="w-11 text-center font-extrabold bg-white border border-slate-200 rounded-md py-1">
+                                    <button type="button" data-p2-step-pid="${escapeHtml(p.id)}" data-p2-step-field="abst" data-p2-step-delta="1" class="w-6 h-6 rounded-md bg-white border border-slate-200 hover:bg-slate-100 font-extrabold">+</button>
+                                </div>
                             </div>
                             <button type="button" data-p2-detail="${escapeHtml(p.id)}" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">Lire</button>
                         </div>
@@ -1152,6 +1267,7 @@ window.CCMVR_APP = (function () {
             const prevTop3 = state.basketDraftIds.join(',');
 
             try {
+                setP2SaveStatus('saving');
                 const res = await API.setCommuneVoteDetail(state.commune, state.currentTheme, code, pid, pour, contre, abst, validePar);
                 const it = state.catalogItems.find(x => x.id === pid);
                 if (it) {
@@ -1168,11 +1284,13 @@ window.CCMVR_APP = (function () {
                     return netB - netA;
                 });
                 renderPhase2View();
+                setP2SaveStatus('saved');
                 refreshUserOverview();
                 if (state.basketDraftIds.join(',') !== prevTop3) {
                     showToast('Top 3 communal mis à jour et enregistré automatiquement.', 'success');
                 }
             } catch (err) {
+                setP2SaveStatus('error');
                 showToast(err.message, 'error');
             }
         };
@@ -1183,6 +1301,19 @@ window.CCMVR_APP = (function () {
                 if (pid) saveVoteDetail(pid);
             });
         });
+
+        listEl.querySelectorAll('[data-p2-step-pid]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const pid = btn.getAttribute('data-p2-step-pid');
+                const field = btn.getAttribute('data-p2-step-field');
+                const delta = parseInt(btn.getAttribute('data-p2-step-delta'), 10) || 0;
+                const inp = listEl.querySelector(`[data-p2-${field}="${CSS.escape(pid)}"]`);
+                if (!inp) return;
+                const cur = inp.value === '' ? 0 : (parseInt(inp.value, 10) || 0);
+                inp.value = String(Math.max(0, cur + delta));
+                saveVoteDetail(pid);
+            });
+        });
     }
 
     async function persistBasketOrderSilent() {
@@ -1190,10 +1321,13 @@ window.CCMVR_APP = (function () {
         if (!code || state.basketDraftIds.length === 0) return;
         const validePar = (document.getElementById('p2-valide-par')?.value || '').trim() || (state.elu ? `${state.elu.prenom} ${state.elu.nom}` : 'Vote conseil municipal');
         try {
+            setP2SaveStatus('saving');
             await API.saveCommuneBasket(state.commune, state.currentTheme, code, state.basketDraftIds, validePar);
+            setP2SaveStatus('saved');
             await refreshUserOverview();
             showToast('Ordre du Top 3 enregistré automatiquement.', 'success');
         } catch (err) {
+            setP2SaveStatus('error');
             showToast(err.message, 'error');
         }
     }
@@ -1231,42 +1365,66 @@ window.CCMVR_APP = (function () {
         try {
             const data = await API.getCommissionPublicTop3(state.currentTheme);
             const items = (data && data.items) ? data.items : [];
-            if (items.length === 0) {
-                listEl.innerHTML = '<div class="p-6 rounded-2xl bg-white border border-dashed border-slate-300 text-center text-sm text-slate-600">Aucun axe retenu en Top 3 sur cette commission pour le moment.</div>';
-                return;
-            }
+            const nonRetenues = (data && data.non_retenues) ? data.non_retenues : [];
 
-            listEl.innerHTML = items.map((p, idx) => {
-                const enjeux = (p.enjeux_servis && p.enjeux_servis.length) ? p.enjeux_servis.join(', ') : '';
-                const hasTech = phase === 5 && (p.decision || p.est_competence || p.coherent_financier || enjeux || p.commentaire);
-                return `
-                    <div class="p-5 rounded-2xl bg-white border-2 ${phase === 5 ? 'border-rose-200' : 'border-sky-200'} shadow-sm space-y-3">
-                        <div class="flex flex-wrap items-start justify-between gap-3">
-                            <div class="space-y-1 flex-1 min-w-0">
-                                <div class="flex flex-wrap items-center gap-1.5">
-                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-400 text-slate-900">⭐ Axe #${p.rang_commission || (idx + 1)}</span>
-                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-900">${p.communes_count || 0} commune(s)</span>
-                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">${escapeHtml(p.cout_investissement)}</span>
-                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800">${escapeHtml(p.echeance)}</span>
+            const itemsHtml = items.length === 0
+                ? '<div class="p-6 rounded-2xl bg-white border border-dashed border-slate-300 text-center text-sm text-slate-600">Aucun axe retenu en Top 3 sur cette commission pour le moment.</div>'
+                : items.map((p, idx) => {
+                    const enjeux = (p.enjeux_servis && p.enjeux_servis.length) ? p.enjeux_servis.join(', ') : '';
+                    const hasTech = phase === 5 && (p.decision || p.est_competence || p.coherent_financier || enjeux || p.commentaire);
+                    return `
+                        <div class="p-5 rounded-2xl bg-white border-2 ${phase === 5 ? 'border-rose-200' : 'border-sky-200'} shadow-sm space-y-3">
+                            <div class="flex flex-wrap items-start justify-between gap-3">
+                                <div class="space-y-1 flex-1 min-w-0">
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-400 text-slate-900">⭐ Axe #${p.rang_commission || (idx + 1)}</span>
+                                        <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-900">${p.communes_count || 0} commune(s)</span>
+                                        <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">${escapeHtml(p.cout_investissement)}</span>
+                                        <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800">${escapeHtml(p.echeance)}</span>
+                                    </div>
+                                    <h4 class="text-base sm:text-lg font-extrabold text-slate-900">${escapeHtml(p.intitule)}</h4>
+                                    <p class="text-xs sm:text-sm text-slate-600">${escapeHtml(p.description)}</p>
                                 </div>
-                                <h4 class="text-base sm:text-lg font-extrabold text-slate-900">${escapeHtml(p.intitule)}</h4>
-                                <p class="text-xs sm:text-sm text-slate-600">${escapeHtml(p.description)}</p>
+                                <button type="button" data-p45-detail="${escapeHtml(p.id)}" class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 shrink-0">Fiche complète</button>
                             </div>
-                            <button type="button" data-p45-detail="${escapeHtml(p.id)}" class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 shrink-0">Fiche complète</button>
+                            ${hasTech ? `
+                                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
+                                    <div><span class="text-slate-500">Compétence EPCI :</span> <strong>${escapeHtml(p.est_competence || '—')}</strong></div>
+                                    <div><span class="text-slate-500">Cohérence fin. :</span> <strong>${escapeHtml(p.coherent_financier || '—')}</strong></div>
+                                    <div><span class="text-slate-500">Décision :</span> <strong class="text-emerald-700">${escapeHtml(p.decision || '—')}</strong></div>
+                                    <div><span class="text-slate-500">Enjeux :</span> <strong>${escapeHtml(enjeux || '—')}</strong></div>
+                                    ${p.indicateurs_valides ? `<div class="sm:col-span-2 lg:col-span-4"><span class="text-slate-500">Indicateurs validés :</span> <strong>${escapeHtml(p.indicateurs_valides)}</strong></div>` : ''}
+                                    ${p.commentaire ? `<div class="sm:col-span-2 lg:col-span-4 text-slate-700"><span class="text-slate-500">Avis technicien :</span> ${escapeHtml(p.commentaire)}</div>` : ''}
+                                </div>
+                            ` : ''}
                         </div>
-                        ${hasTech ? `
-                            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
-                                <div><span class="text-slate-500">Compétence EPCI :</span> <strong>${escapeHtml(p.est_competence || '—')}</strong></div>
-                                <div><span class="text-slate-500">Cohérence fin. :</span> <strong>${escapeHtml(p.coherent_financier || '—')}</strong></div>
-                                <div><span class="text-slate-500">Décision :</span> <strong class="text-emerald-700">${escapeHtml(p.decision || '—')}</strong></div>
-                                <div><span class="text-slate-500">Enjeux :</span> <strong>${escapeHtml(enjeux || '—')}</strong></div>
-                                ${p.indicateurs_valides ? `<div class="sm:col-span-2 lg:col-span-4"><span class="text-slate-500">Indicateurs validés :</span> <strong>${escapeHtml(p.indicateurs_valides)}</strong></div>` : ''}
-                                ${p.commentaire ? `<div class="sm:col-span-2 lg:col-span-4 text-slate-700"><span class="text-slate-500">Avis technicien :</span> ${escapeHtml(p.commentaire)}</div>` : ''}
+                    `;
+                }).join('');
+
+            const nonRetenuesHtml = (phase === 5 && nonRetenues.length > 0) ? `
+                <details class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                    <summary class="cursor-pointer text-xs sm:text-sm font-extrabold text-slate-700 select-none">
+                        📋 Propositions non retenues à l’analyse technique (${nonRetenues.length}) — voir les motifs
+                    </summary>
+                    <div class="mt-3 space-y-2.5">
+                        ${nonRetenues.map(nr => `
+                            <div class="p-3.5 rounded-xl bg-white border border-slate-200 text-xs space-y-1.5">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <strong class="text-sm text-slate-900">${escapeHtml(nr.intitule)}</strong>
+                                    ${nr.decision ? `<span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-800 font-bold border border-rose-200">${escapeHtml(nr.decision)}</span>` : ''}
+                                </div>
+                                <div class="flex flex-wrap gap-3 text-slate-600">
+                                    ${nr.est_competence ? `<span>Compétence EPCI : <strong>${escapeHtml(nr.est_competence)}</strong></span>` : ''}
+                                    ${nr.coherent_financier ? `<span>Cohérence financière : <strong>${escapeHtml(nr.coherent_financier)}</strong></span>` : ''}
+                                </div>
+                                ${nr.commentaire ? `<div class="text-slate-700">Motif / avis technicien : ${escapeHtml(nr.commentaire)}</div>` : ''}
                             </div>
-                        ` : ''}
+                        `).join('')}
                     </div>
-                `;
-            }).join('');
+                </details>
+            ` : '';
+
+            listEl.innerHTML = itemsHtml + nonRetenuesHtml;
 
             listEl.querySelectorAll('[data-p45-detail]').forEach(btn => {
                 btn.addEventListener('click', () => {
@@ -2152,6 +2310,11 @@ window.CCMVR_APP = (function () {
         document.getElementById('btn-view-list').addEventListener('click', () => setThemesViewMode('list'));
         document.getElementById('btn-themes-tab-constellation').addEventListener('click', () => setThemesPlanTab('constellation'));
         document.getElementById('btn-themes-tab-timeline').addEventListener('click', () => setThemesPlanTab('timeline'));
+        document.getElementById('timeline-search-input').addEventListener('input', e => {
+            state.timelineSearch = e.target.value || '';
+            renderMandatTimeline();
+        });
+        document.getElementById('btn-print-timeline').addEventListener('click', printMandatTimeline);
 
         document.getElementById('btn-open-my-summary').addEventListener('click', openMySummaryModal);
         document.getElementById('btn-close-summary').addEventListener('click', () => document.getElementById('summary-modal').classList.remove('active'));

@@ -1,4 +1,4 @@
-// Couche d'accès Supabase (RPC sécurisées v4.0 + Auth/CRUD Admin)
+// Couche d'accès Supabase (RPC sécurisées v4.1 + Auth/CRUD Admin)
 window.CCMVR_API = (function () {
     const { SUPABASE_URL, SUPABASE_KEY } = window.CCMVR_CONFIG;
 

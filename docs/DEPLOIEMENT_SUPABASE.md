@@ -1,4 +1,4 @@
-# Guide de Déploiement — Supabase & GitHub Pages (v4.0)
+# Guide de Déploiement — Supabase & GitHub Pages (v4.1)
 
 ## 1. Déploiement SQL dans Supabase (`bnloivgpihtsxydjkgyc`)
 

@@ -1,4 +1,4 @@
-// Configuration centrale de l'application Plan-guide CCMVR 2026-2032 (v4.0)
+// Configuration centrale de l'application Plan-guide CCMVR 2026-2032 (v4.1)
 window.CCMVR_CONFIG = (function () {
     const SUPABASE_URL = 'https://bnloivgpihtsxydjkgyc.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_fbKnhaRTGyEX-5efiKHpuQ_PngXFvvt';

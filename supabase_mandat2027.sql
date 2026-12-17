@@ -1,5 +1,5 @@
 -- ============================================================================
--- CCMVR · Plan-guide du mandat 2026-2032 — Enquête auprès des communes (v4.0)
+-- CCMVR · Plan-guide du mandat 2026-2032 — Enquête auprès des communes (v4.1)
 -- Démarche en 5 étapes / 5 phases pilotées en Admin :
 --   Étape 1 : Boîte à idées individuelle (confidentialité stricte + édition/suppression)
 --   Étape 2 : Sélection en conseil municipal (vote Pour/Contre/Abstention + Top 3 automatique)
@@ -3498,3 +3498,101 @@ $$;
 GRANT EXECUTE ON FUNCTION public.mandat2027_commune_set_vote_detail(text, text, text, uuid, integer, integer, integer, text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mandat2027_get_commission_public_top3(text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mandat2027_get_plan_mandat_definitif() TO anon, authenticated;
+
+-- ============================================================================
+-- 5.12 Évolutions v4.1 : Propositions non retenues (transparence Étape 5)
+-- ============================================================================
+
+CREATE OR REPLACE FUNCTION public.mandat2027_get_commission_public_top3(p_thematique text)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_theme text := trim(coalesce(p_thematique, ''));
+    v_phase integer;
+    v_items jsonb;
+    v_non_retenues jsonb := '[]'::jsonb;
+BEGIN
+    v_phase := public.mandat2027_resolve_phase(v_theme);
+    IF v_phase NOT IN (4, 5) THEN
+        RAISE EXCEPTION 'La consultation publique du Top 3 commission n''est ouverte qu''à partir de l''Étape 4.';
+    END IF;
+
+    SELECT COALESCE(jsonb_agg(row_to_json(t)), '[]'::jsonb)
+    INTO v_items
+    FROM (
+        SELECT
+            p.id,
+            p.thematique,
+            p.intitule,
+            p.description,
+            p.besoin_publics,
+            p.portee_communes,
+            p.communes_concernees,
+            p.cout_investissement,
+            p.cout_fonctionnement,
+            p.financements,
+            p.acteurs_associer,
+            p.acteurs_autres,
+            p.echeance,
+            p.indicateurs,
+            COALESCE((
+                SELECT COUNT(*)::bigint
+                FROM public.mandat2027_paniers_communes b
+                WHERE b.proposition_id = p.id
+            ), 0) AS communes_count,
+            a.rang_commission,
+            CASE WHEN v_phase = 5 THEN COALESCE(a.est_competence, '') ELSE '' END AS est_competence,
+            CASE WHEN v_phase = 5 THEN COALESCE(a.enjeux_servis, '{}'::text[]) ELSE '{}'::text[] END AS enjeux_servis,
+            CASE WHEN v_phase = 5 THEN COALESCE(a.coherent_financier, '') ELSE '' END AS coherent_financier,
+            CASE WHEN v_phase = 5 THEN COALESCE(a.decision, '') ELSE '' END AS decision,
+            CASE WHEN v_phase = 5 THEN COALESCE(a.indicateurs_valides, '') ELSE '' END AS indicateurs_valides,
+            CASE WHEN v_phase = 5 THEN COALESCE(a.commentaire, '') ELSE '' END AS commentaire
+        FROM public.mandat2027_propositions p
+        JOIN public.mandat2027_arbitrages_commission a ON a.proposition_id = p.id
+        WHERE p.thematique = v_theme
+          AND p.statut = 'active'
+          AND a.retenue_top3 = true
+        ORDER BY COALESCE(a.rang_commission, 99) ASC, p.created_at ASC
+    ) t;
+
+    IF v_phase = 5 THEN
+        SELECT COALESCE(jsonb_agg(row_to_json(nr)), '[]'::jsonb)
+        INTO v_non_retenues
+        FROM (
+            SELECT
+                p.id,
+                p.intitule,
+                p.description,
+                p.cout_investissement,
+                p.echeance,
+                COALESCE(a.est_competence, '') AS est_competence,
+                COALESCE(a.coherent_financier, '') AS coherent_financier,
+                COALESCE(a.decision, '') AS decision,
+                COALESCE(a.commentaire, '') AS commentaire
+            FROM public.mandat2027_propositions p
+            JOIN public.mandat2027_arbitrages_commission a ON a.proposition_id = p.id
+            WHERE p.thematique = v_theme
+              AND p.statut = 'active'
+              AND COALESCE(a.retenue_top3, false) = false
+              AND (
+                  COALESCE(a.decision, '') <> ''
+                  OR COALESCE(a.commentaire, '') <> ''
+                  OR COALESCE(a.est_competence, '') <> ''
+                  OR COALESCE(a.coherent_financier, '') <> ''
+              )
+            ORDER BY a.updated_at DESC
+        ) nr;
+    END IF;
+
+    RETURN jsonb_build_object(
+        'phase', v_phase,
+        'thematique', v_theme,
+        'items', v_items,
+        'non_retenues', v_non_retenues
+    );
+END;
+$$;

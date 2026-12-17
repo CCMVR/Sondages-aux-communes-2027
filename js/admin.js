@@ -1,4 +1,4 @@
-// Tableau de bord Administrateur (v4.0) — Pilotage phases, Synthèse DGS, Fusion doublons, Paniers, Séance Commission, Analyse technicien & Exports
+// Tableau de bord Administrateur (v4.1) — Pilotage phases, Synthèse DGS, Fusion doublons, Paniers, Séance Commission, Analyse technicien & Exports
 window.CCMVR_ADMIN = (function () {
     const CFG = window.CCMVR_CONFIG;
     const API = window.CCMVR_API;
@@ -26,6 +26,7 @@ window.CCMVR_ADMIN = (function () {
         rankMode: 'soutiens', // 'soutiens' | 'communes'
         dbSubtab: 'props',
         techSelectedTheme: null,
+        techLastSavedAt: null,
         mergeSelection: new Set(),
         adminBasketIds: [],
         commissionPollTimer: null,
@@ -308,6 +309,44 @@ window.CCMVR_ADMIN = (function () {
                 <div class="text-xs text-slate-600 mt-1">${themesClosP4}/12 commissions en Étape 4/5</div>
             </div>
         `;
+
+        const relEl = document.getElementById('adm-synth-relances');
+        if (relEl) {
+            const allActives = adm.raw.propositions.filter(p => p.statut === 'active');
+            const communesSansIdees = CFG.COMMUNES.filter(c => !allActives.some(p => p.commune === c));
+            const communesSansPanier = CFG.COMMUNES.filter(c => !paniers.some(b => b.commune === c));
+            const commissionsSansTop3 = CFG.THEMATIQUES.filter(t => !arbs.some(a => a.thematique === t.id && a.retenue_top3));
+            const commissionsTechIncompletes = CFG.THEMATIQUES.filter(t => {
+                const tTop3 = arbs.filter(a => a.thematique === t.id && a.retenue_top3);
+                return tTop3.length > 0 && tTop3.some(a => !a.decision && !a.est_competence && !a.coherent_financier);
+            });
+
+            const renderRelanceTile = (title, list, getLabel, okText) => `
+                <div class="p-3.5 rounded-2xl border ${list.length === 0 ? 'bg-emerald-50/70 border-emerald-200' : 'bg-amber-50/70 border-amber-200'} space-y-1.5">
+                    <div class="flex items-center justify-between gap-2 text-xs font-extrabold ${list.length === 0 ? 'text-emerald-800' : 'text-amber-900'}">
+                        <span>${title}</span>
+                        <span class="px-2 py-0.5 rounded-full ${list.length === 0 ? 'bg-emerald-200/70 text-emerald-900' : 'bg-amber-300/70 text-amber-950'}">${list.length}</span>
+                    </div>
+                    <div class="flex flex-wrap gap-1 text-[11px]">
+                        ${list.length === 0
+                            ? `<span class="text-emerald-700 font-semibold">${okText}</span>`
+                            : list.map(x => `<span class="px-2 py-0.5 rounded-full bg-white border border-amber-200 text-slate-700 font-semibold">${escapeHtml(getLabel(x))}</span>`).join('')}
+                    </div>
+                </div>
+            `;
+
+            relEl.innerHTML = `
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-3">
+                    <div class="text-xs font-extrabold uppercase tracking-wider text-ccmvr_indigo">📣 Suivi &amp; Relances rapides</div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+                        ${renderRelanceTile('Communes à 0 idée (Ét. 1)', communesSansIdees, c => c, 'Toutes ont contribué ✓')}
+                        ${renderRelanceTile('Communes sans Top 3 (Ét. 2)', communesSansPanier, c => c, '14/14 ont un panier ✓')}
+                        ${renderRelanceTile('Commissions sans Top 3 (Ét. 3)', commissionsSansTop3, t => t.shortLabel, '12/12 arbitrées ✓')}
+                        ${renderRelanceTile('Analyse technicien à finir (Ét. 4)', commissionsTechIncompletes, t => t.shortLabel, 'Tout est analysé ✓')}
+                    </div>
+                </div>
+            `;
+        }
 
         document.querySelectorAll('[data-synth-step]').forEach(btn => {
             const active = Number(btn.getAttribute('data-synth-step')) === adm.synthStep;
@@ -1400,6 +1439,12 @@ window.CCMVR_ADMIN = (function () {
         const badge = document.getElementById('adm-tech-phase-badge');
         badge.textContent = `${pMeta.short} · ${pMeta.title}`;
         badge.className = `px-3 py-1 rounded-full text-xs font-extrabold border ${pMeta.badgeClass}`;
+        const saveStatusEl = document.getElementById('adm-tech-save-status');
+        if (saveStatusEl) {
+            saveStatusEl.textContent = adm.techLastSavedAt
+                ? `✓ Sauvegardé à ${adm.techLastSavedAt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
+                : '';
+        }
 
         document.getElementById('btn-tech-close-to-p4').classList.toggle('hidden', phase >= 4);
         document.getElementById('btn-tech-publish-p5').classList.toggle('hidden', phase !== 4);
@@ -1567,6 +1612,7 @@ window.CCMVR_ADMIN = (function () {
             [next[idx], next[swapIdx]] = [next[swapIdx], next[idx]];
             try {
                 await saveTechTop3Order(themeId, next);
+                adm.techLastSavedAt = new Date();
                 window.CCMVR_APP.showToast('Ordre du Top 3 mis à jour.', 'success');
                 await loadData();
             } catch (err) {
@@ -1597,6 +1643,7 @@ window.CCMVR_ADMIN = (function () {
                 });
                 const remaining = top3.filter(x => x.id !== pid);
                 await saveTechTop3Order(themeId, remaining);
+                adm.techLastSavedAt = new Date();
                 window.CCMVR_APP.showToast('Action retirée du Top 3. Vous pouvez repêcher une proposition de réserve.', 'info');
                 await loadData();
             } catch (err) {
@@ -1629,6 +1676,7 @@ window.CCMVR_ADMIN = (function () {
                     indicateurs_valides: arb.indicateurs_valides || '',
                     commentaire: arb.commentaire || ''
                 });
+                adm.techLastSavedAt = new Date();
                 window.CCMVR_APP.showToast('Proposition repêchée dans le Top 3 !', 'success');
                 await loadData();
             } catch (err) {
@@ -1665,6 +1713,7 @@ window.CCMVR_ADMIN = (function () {
                     indicateurs_valides: valStr(`[data-tech-ind="${CSS.escape(pid)}"]`),
                     commentaire: valStr(`[data-tech-comm="${CSS.escape(pid)}"]`)
                 });
+                adm.techLastSavedAt = new Date();
                 window.CCMVR_APP.showToast('Analyse technicien enregistrée.', 'success');
                 await loadData();
             } catch (err) {
