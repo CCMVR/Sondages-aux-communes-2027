@@ -1,4 +1,4 @@
-// Logique principale côté Élus & Animateurs — Démarche en 5 étapes (Plan-guide CCMVR 2026-2032, v4.1)
+// Logique principale côté Élus & Animateurs — Démarche en 5 étapes (Plan-guide CCMVR 2026-2032, v4.4)
 window.CCMVR_APP = (function () {
     const CFG = window.CCMVR_CONFIG;
     const API = window.CCMVR_API;
@@ -19,6 +19,7 @@ window.CCMVR_APP = (function () {
         timelineItems: [],
         timelineFilterThemes: new Set(),
         timelineSearch: '',
+        timelineDisplayMode: 'road',
         deepLinkCommissionTheme: null,
         p1Mine: [],
         catalogItems: [],
@@ -680,8 +681,25 @@ window.CCMVR_APP = (function () {
         });
     }
 
+    function setTimelineDisplayMode(mode) {
+        state.timelineDisplayMode = mode;
+        const btnRoad = document.getElementById('btn-tl-mode-road');
+        const btnCols = document.getElementById('btn-tl-mode-cols');
+        if (btnRoad && btnCols) {
+            btnRoad.className = mode === 'road'
+                ? 'px-3 py-1 rounded-lg text-xs font-extrabold bg-white text-ccmvr_indigo shadow-sm'
+                : 'px-3 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900';
+            btnCols.className = mode === 'cols'
+                ? 'px-3 py-1 rounded-lg text-xs font-extrabold bg-white text-ccmvr_indigo shadow-sm'
+                : 'px-3 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900';
+        }
+        renderMandatTimeline();
+    }
+
     function renderMandatTimeline() {
         const filtersEl = document.getElementById('timeline-commission-filters');
+        const summaryEl = document.getElementById('timeline-summary-bar');
+        const roadEl = document.getElementById('timeline-road-stage');
         const colsEl = document.getElementById('timeline-columns');
         if (!filtersEl || !colsEl) return;
 
@@ -715,17 +733,113 @@ window.CCMVR_APP = (function () {
         });
 
         const visible = getFilteredTimelineItems();
+        const periods = [
+            { value: 'Début de mandat (2026-2027)', title: 'Début de mandat', years: '2026–2027', color: '#059669', headerClass: 'bg-emerald-600 text-white', borderClass: 'border-emerald-200 bg-emerald-50/40' },
+            { value: 'Milieu de mandat (2028-2029)', title: 'Milieu de mandat', years: '2028–2029', color: '#ea8e00', headerClass: 'bg-amber-500 text-white', borderClass: 'border-amber-200 bg-amber-50/40' },
+            { value: 'Fin de mandat (2030-2032)', title: 'Fin de mandat', years: '2030–2032', color: '#42396b', headerClass: 'bg-ccmvr_indigo text-white', borderClass: 'border-indigo-200 bg-indigo-50/40' }
+        ];
+
+        if (summaryEl) {
+            const total = Math.max(1, visible.length);
+            const c0 = visible.filter(it => it.echeance === periods[0].value).length;
+            const c1 = visible.filter(it => it.echeance === periods[1].value).length;
+            const c2 = visible.filter(it => it.echeance === periods[2].value).length;
+            const nbThemes = new Set(visible.map(it => it.thematique)).size;
+            summaryEl.innerHTML = `
+                <div class="p-4 rounded-2xl bg-gradient-to-r from-indigo-950 to-ccmvr_indigo text-white shadow-md space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div class="font-extrabold uppercase tracking-wider text-amber-300">Feuille de route 2026–2032 · ${visible.length} action(s) sur ${nbThemes} commission(s)</div>
+                        <div class="flex flex-wrap items-center gap-3 font-bold">
+                            <span class="text-emerald-300">2026–2027 : ${c0}</span>
+                            <span class="text-amber-300">2028–2029 : ${c1}</span>
+                            <span class="text-indigo-200">2030–2032 : ${c2}</span>
+                        </div>
+                    </div>
+                    <div class="w-full h-2.5 rounded-full bg-white/15 overflow-hidden flex">
+                        <div style="width:${(c0 / total) * 100}%" class="bg-emerald-400 transition-all duration-500"></div>
+                        <div style="width:${(c1 / total) * 100}%" class="bg-amber-400 transition-all duration-500"></div>
+                        <div style="width:${(c2 / total) * 100}%" class="bg-indigo-300 transition-all duration-500"></div>
+                    </div>
+                </div>
+            `;
+        }
 
         if (visible.length === 0) {
+            if (roadEl) roadEl.innerHTML = '<div class="p-8 rounded-2xl bg-white border border-dashed border-slate-300 text-center text-sm text-slate-600">Aucune action publiée ne correspond à vos filtres pour le moment.</div>';
             colsEl.innerHTML = '<div class="lg:col-span-3 p-8 rounded-2xl bg-white border border-dashed border-slate-300 text-center text-sm text-slate-600">Aucune action publiée ne correspond à vos filtres pour le moment.</div>';
             return;
         }
 
-        const periods = [
-            { value: 'Début de mandat (2026-2027)', title: 'Début de mandat', years: '2026–2027', headerClass: 'bg-emerald-600 text-white', borderClass: 'border-emerald-200 bg-emerald-50/40' },
-            { value: 'Milieu de mandat (2028-2029)', title: 'Milieu de mandat', years: '2028–2029', headerClass: 'bg-amber-500 text-white', borderClass: 'border-amber-200 bg-amber-50/40' },
-            { value: 'Fin de mandat (2030-2032)', title: 'Fin de mandat', years: '2030–2032', headerClass: 'bg-ccmvr_indigo text-white', borderClass: 'border-indigo-200 bg-indigo-50/40' }
-        ];
+        const isRoad = state.timelineDisplayMode === 'road';
+        if (roadEl) roadEl.classList.toggle('hidden', !isRoad);
+        colsEl.classList.toggle('hidden', isRoad);
+
+        if (isRoad && roadEl) {
+            let cardIdx = 0;
+            const sectionsHtml = periods.map(per => {
+                const list = visible.filter(it => it.echeance === per.value);
+                if (list.length === 0) return '';
+                const rowsHtml = list.map(it => {
+                    const th = CFG.getThemeById(it.thematique);
+                    const isLeft = (cardIdx % 2) === 0;
+                    const idxAttr = cardIdx++;
+                    const cardHtml = `
+                        <button type="button" data-tl-open-prop="${escapeHtml(it.id)}"
+                            style="--card-idx:${idxAttr}; border-left: 4px solid ${th.color};"
+                            class="mandat-road-card w-full text-left p-4 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-1.5">
+                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-extrabold text-white" style="background:${th.color};">
+                                    ${th.icon} ${escapeHtml(th.shortLabel)}
+                                </span>
+                                <span class="px-2 py-0.5 rounded-full text-xs font-extrabold bg-amber-100 text-amber-900">Axe #${it.rang_commission || '-'}</span>
+                            </div>
+                            <div class="font-extrabold text-sm sm:text-base text-slate-900 leading-snug">${escapeHtml(it.intitule)}</div>
+                            <div class="text-xs text-slate-600 line-clamp-2">${escapeHtml(it.description)}</div>
+                            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 text-xs text-slate-500">
+                                <span>Invest. : <strong class="text-slate-700">${escapeHtml(it.cout_investissement)}</strong></span>
+                                ${it.decision ? `<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 font-bold border border-emerald-200">${escapeHtml(it.decision)}</span>` : ''}
+                            </div>
+                        </button>
+                    `;
+                    return `
+                        <div class="mandat-road-row my-3">
+                            ${isLeft ? `<div class="min-w-0">${cardHtml}</div>` : '<div class="mandat-road-spacer"></div>'}
+                            <div class="mandat-road-dot" style="background:${per.color};"></div>
+                            ${!isLeft ? `<div class="min-w-0">${cardHtml}</div>` : '<div class="mandat-road-spacer"></div>'}
+                        </div>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="space-y-4">
+                        <div class="flex justify-center sm:justify-center">
+                            <div class="mandat-milestone-pill" style="background:${per.color};">
+                                <span>${escapeHtml(per.years)}</span>
+                                <span class="opacity-75">·</span>
+                                <span>${escapeHtml(per.title)}</span>
+                                <span class="px-2 py-0.5 rounded-full bg-white/20 text-xs">${list.length}</span>
+                            </div>
+                        </div>
+                        ${rowsHtml}
+                    </div>
+                `;
+            }).join('');
+
+            roadEl.innerHTML = `
+                <div class="mandat-road-wrap">
+                    <div class="mandat-road-rail"></div>
+                    <div class="space-y-8">${sectionsHtml}</div>
+                </div>
+            `;
+            roadEl.querySelectorAll('[data-tl-open-prop]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const pid = btn.getAttribute('data-tl-open-prop');
+                    const prop = (state.timelineItems || []).find(x => x.id === pid);
+                    if (prop) openPropDetailModal(prop, 'p5_plan');
+                });
+            });
+            return;
+        }
 
         colsEl.innerHTML = periods.map(per => {
             const list = visible.filter(it => it.echeance === per.value);
@@ -1080,11 +1194,11 @@ window.CCMVR_APP = (function () {
         mergeBar.classList.toggle('hidden', state.p2MergeSelection.size < 2);
         document.getElementById('p2-merge-count').textContent = state.p2MergeSelection.size;
 
-        // Panier (3 emplacements, calculé et enregistré automatiquement)
+        // Panier (3 emplacements, sélection identique à l'Étape 3)
         document.getElementById('p2-basket-count').textContent = `${state.basketDraftIds.length} / 3`;
         const basketEl = document.getElementById('p2-basket-list');
         if (state.basketDraftIds.length === 0) {
-            basketEl.innerHTML = '<div class="text-xs text-slate-600 italic py-3">Saisissez les votes « Pour » ci-dessous : les 3 propositions en tête formeront automatiquement le Top 3 de la commune.</div>';
+            basketEl.innerHTML = '<div class="text-xs text-slate-600 italic py-3">Aucune proposition sélectionnée dans le Top 3. Cliquez sur « ☆ Retenir Top 3 » sur les 3 actions choisies ci-dessous.</div>';
         } else {
             basketEl.innerHTML = state.basketDraftIds.map((id, idx) => {
                 const p = state.catalogItems.find(x => x.id === id);
@@ -1092,9 +1206,9 @@ window.CCMVR_APP = (function () {
                 const pPour = p.voix_commune_assemblee ?? 0;
                 const pContre = p.voix_commune_contre ?? 0;
                 const pAbst = p.voix_commune_abstention ?? 0;
-                const voixTxt = ` · 👍 ${pPour} · 👎 ${pContre} · ⚪ ${pAbst}`;
+                const voixTxt = ` · 👍 ${pPour} / 👎 ${pContre} / ⚪ ${pAbst}`;
                 return `
-                    <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-white border border-amber-200 shadow-sm">
+                    <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-white border border-amber-300 shadow-sm">
                         <div class="flex items-center gap-2.5 min-w-0">
                             <span class="w-7 h-7 rounded-full bg-ccmvr_orange text-white text-xs font-extrabold flex items-center justify-center shrink-0">#${idx + 1}</span>
                             <div class="min-w-0">
@@ -1103,8 +1217,9 @@ window.CCMVR_APP = (function () {
                             </div>
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
-                            ${idx > 0 ? `<button type="button" data-basket-up="${idx}" title="Monter (départager égalité)" class="px-2 py-1 rounded bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold">↑</button>` : ''}
-                            ${idx < state.basketDraftIds.length - 1 ? `<button type="button" data-basket-down="${idx}" title="Descendre (départager égalité)" class="px-2 py-1 rounded bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold">↓</button>` : ''}
+                            ${idx > 0 ? `<button type="button" data-basket-up="${idx}" title="Monter" class="px-2 py-1 rounded bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold">↑</button>` : ''}
+                            ${idx < state.basketDraftIds.length - 1 ? `<button type="button" data-basket-down="${idx}" title="Descendre" class="px-2 py-1 rounded bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold">↓</button>` : ''}
+                            <button type="button" data-basket-remove="${escapeHtml(id)}" title="Retirer du Top 3" class="px-2 py-1 rounded bg-rose-100 text-rose-700 text-xs font-bold">✕</button>
                         </div>
                     </div>
                 `;
@@ -1119,6 +1234,12 @@ window.CCMVR_APP = (function () {
             basketEl.querySelectorAll('[data-basket-down]').forEach(b => b.addEventListener('click', async () => {
                 const i = Number(b.getAttribute('data-basket-down'));
                 [state.basketDraftIds[i + 1], state.basketDraftIds[i]] = [state.basketDraftIds[i], state.basketDraftIds[i + 1]];
+                renderPhase2View();
+                await persistBasketOrderSilent();
+            }));
+            basketEl.querySelectorAll('[data-basket-remove]').forEach(b => b.addEventListener('click', async () => {
+                const pid = b.getAttribute('data-basket-remove');
+                state.basketDraftIds = state.basketDraftIds.filter(x => x !== pid);
                 renderPhase2View();
                 await persistBasketOrderSilent();
             }));
@@ -1141,56 +1262,84 @@ window.CCMVR_APP = (function () {
             return;
         }
 
-        listEl.innerHTML = filtered.map(p => {
+        listEl.innerHTML = filtered.map((p, idx) => {
             const inBasket = state.basketDraftIds.includes(p.id);
             const rang = inBasket ? state.basketDraftIds.indexOf(p.id) + 1 : null;
             const checkedMerge = state.p2MergeSelection.has(p.id);
+            const pourNum = Number(p.voix_commune_assemblee || 0);
+            const contreNum = Number(p.voix_commune_contre || 0);
+            const abstNum = Number(p.voix_commune_abstention || 0);
+            const totalV = Math.max(1, pourNum + contreNum + abstNum);
             const pourVal = (p.voix_commune_assemblee !== null && p.voix_commune_assemblee !== undefined) ? p.voix_commune_assemblee : '';
             const contreVal = (p.voix_commune_contre !== null && p.voix_commune_contre !== undefined) ? p.voix_commune_contre : '';
             const abstVal = (p.voix_commune_abstention !== null && p.voix_commune_abstention !== undefined) ? p.voix_commune_abstention : '';
             return `
-                <div class="p-4 rounded-2xl bg-white border-2 ${inBasket ? 'border-amber-400 ring-2 ring-amber-200/50' : 'border-slate-200'} shadow-sm space-y-3">
-                    <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
+                <div class="p-4 sm:p-5 rounded-2xl bg-white border-2 ${inBasket ? 'border-amber-400 shadow-md' : 'border-slate-200'} space-y-3">
+                    <div class="flex flex-wrap items-start justify-between gap-2">
                         <div class="flex items-start gap-2.5 min-w-0 flex-1">
                             <input type="checkbox" data-p2-merge="${escapeHtml(p.id)}" ${checkedMerge ? 'checked' : ''}
                                 title="Sélectionner pour regrouper avec une autre idée"
                                 class="mt-1 w-4 h-4 accent-indigo-900 shrink-0 cursor-pointer">
-                            <div class="min-w-0 flex-1 cursor-pointer" data-p2-detail="${escapeHtml(p.id)}">
+                            <div class="min-w-0 cursor-pointer" data-p2-detail="${escapeHtml(p.id)}">
                                 <div class="flex flex-wrap items-center gap-1.5 mb-1">
-                                    ${rang ? `<span class="text-xs font-extrabold px-2 py-0.5 rounded-full bg-ccmvr_orange text-white">Top #${rang}</span>` : ''}
-                                    ${Number(p.origine_phase) === 2 ? '<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-900">Créée en séance</span>' : ''}
-                                    <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${escapeHtml(p.cout_investissement)}</span>
-                                    <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${escapeHtml(p.echeance)}</span>
+                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-indigo-900 text-white">#${idx + 1}</span>
+                                    ${rang ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-400 text-slate-900">⭐ Top #${rang} Commune</span>` : ''}
+                                    ${Number(p.origine_phase) === 2 ? '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-900">Créée en séance</span>' : ''}
+                                    <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">${escapeHtml(p.cout_investissement)}</span>
+                                    <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">${escapeHtml(p.echeance)}</span>
                                 </div>
-                                <div class="font-bold text-slate-900">${escapeHtml(p.intitule)}</div>
-                                <div class="text-xs text-slate-500 line-clamp-2 mt-0.5">${escapeHtml(p.description)}</div>
+                                <h4 class="font-extrabold text-base text-slate-900">${escapeHtml(p.intitule)}</h4>
                             </div>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2 shrink-0">
-                            <div class="flex flex-wrap items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 text-xs">
-                                <div class="inline-flex items-center gap-0.5 font-bold text-emerald-700" title="Voix Pour">
-                                    <span class="mr-0.5">👍</span>
-                                    <button type="button" data-p2-step-pid="${escapeHtml(p.id)}" data-p2-step-field="pour" data-p2-step-delta="-1" class="w-6 h-6 rounded-md bg-white border border-emerald-200 hover:bg-emerald-50 font-extrabold">-</button>
-                                    <input type="number" min="0" data-p2-pour="${escapeHtml(p.id)}" value="${escapeHtml(pourVal)}" placeholder="0"
-                                        class="w-11 text-center font-extrabold bg-white border border-emerald-200 rounded-md py-1">
-                                    <button type="button" data-p2-step-pid="${escapeHtml(p.id)}" data-p2-step-field="pour" data-p2-step-delta="1" class="w-6 h-6 rounded-md bg-white border border-emerald-200 hover:bg-emerald-50 font-extrabold">+</button>
-                                </div>
-                                <div class="inline-flex items-center gap-0.5 font-bold text-rose-700" title="Voix Contre">
-                                    <span class="mr-0.5">👎</span>
-                                    <button type="button" data-p2-step-pid="${escapeHtml(p.id)}" data-p2-step-field="contre" data-p2-step-delta="-1" class="w-6 h-6 rounded-md bg-white border border-rose-200 hover:bg-rose-50 font-extrabold">-</button>
-                                    <input type="number" min="0" data-p2-contre="${escapeHtml(p.id)}" value="${escapeHtml(contreVal)}" placeholder="0"
-                                        class="w-11 text-center font-extrabold bg-white border border-rose-200 rounded-md py-1">
-                                    <button type="button" data-p2-step-pid="${escapeHtml(p.id)}" data-p2-step-field="contre" data-p2-step-delta="1" class="w-6 h-6 rounded-md bg-white border border-rose-200 hover:bg-rose-50 font-extrabold">+</button>
-                                </div>
-                                <div class="inline-flex items-center gap-0.5 font-bold text-slate-600" title="Abstentions">
-                                    <span class="mr-0.5">⚪</span>
-                                    <button type="button" data-p2-step-pid="${escapeHtml(p.id)}" data-p2-step-field="abst" data-p2-step-delta="-1" class="w-6 h-6 rounded-md bg-white border border-slate-200 hover:bg-slate-100 font-extrabold">-</button>
-                                    <input type="number" min="0" data-p2-abst="${escapeHtml(p.id)}" value="${escapeHtml(abstVal)}" placeholder="0"
-                                        class="w-11 text-center font-extrabold bg-white border border-slate-200 rounded-md py-1">
-                                    <button type="button" data-p2-step-pid="${escapeHtml(p.id)}" data-p2-step-field="abst" data-p2-step-delta="1" class="w-6 h-6 rounded-md bg-white border border-slate-200 hover:bg-slate-100 font-extrabold">+</button>
-                                </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button type="button" data-p2-detail="${escapeHtml(p.id)}" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50">Fiche</button>
+                            <button type="button" data-p2-top3="${escapeHtml(p.id)}"
+                                class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold border-2 ${inBasket ? 'bg-amber-400 border-amber-500 text-slate-900' : 'bg-white border-slate-200 text-slate-700 hover:border-amber-400'}">
+                                ${inBasket ? '⭐ Top 3' : '☆ Retenir Top 3'}
+                            </button>
+                        </div>
+                    </div>
+
+                    <p class="text-xs text-slate-600 line-clamp-2">${escapeHtml(p.description)}</p>
+
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
+                        <div class="lg:col-span-5 space-y-1">
+                            <div class="flex items-center gap-3 text-xs font-bold">
+                                <span class="text-emerald-700">👍 Pour : ${pourNum}</span>
+                                <span class="text-rose-600">👎 Contre : ${contreNum}</span>
+                                <span class="text-slate-500">⚪ Abst. : ${abstNum}</span>
                             </div>
-                            <button type="button" data-p2-detail="${escapeHtml(p.id)}" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">Lire</button>
+                            <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden flex">
+                                <div style="width:${(pourNum / totalV) * 100}%" class="bg-emerald-500"></div>
+                                <div style="width:${(contreNum / totalV) * 100}%" class="bg-rose-500"></div>
+                                <div style="width:${(abstNum / totalV) * 100}%" class="bg-slate-400"></div>
+                            </div>
+                        </div>
+                        <div class="lg:col-span-7 flex flex-wrap items-center justify-end gap-2 text-xs">
+                            <div class="inline-flex items-center gap-0.5 font-bold text-emerald-700" title="Voix Pour">
+                                <span class="mr-0.5">👍</span>
+                                <button type="button" data-p2-step-pid="${escapeHtml(p.id)}" data-p2-step-field="pour" data-p2-step-delta="-1" class="w-6 h-6 rounded-md bg-white border border-emerald-200 hover:bg-emerald-50 font-extrabold">-</button>
+                                <input type="number" min="0" data-p2-pour="${escapeHtml(p.id)}" value="${escapeHtml(pourVal)}" placeholder="0"
+                                    class="w-11 text-center font-extrabold bg-white border border-emerald-200 rounded-md py-1">
+                                <button type="button" data-p2-step-pid="${escapeHtml(p.id)}" data-p2-step-field="pour" data-p2-step-delta="1" class="w-6 h-6 rounded-md bg-white border border-emerald-200 hover:bg-emerald-50 font-extrabold">+</button>
+                            </div>
+                            <div class="inline-flex items-center gap-0.5 font-bold text-rose-700" title="Voix Contre">
+                                <span class="mr-0.5">👎</span>
+                                <button type="button" data-p2-step-pid="${escapeHtml(p.id)}" data-p2-step-field="contre" data-p2-step-delta="-1" class="w-6 h-6 rounded-md bg-white border border-rose-200 hover:bg-rose-50 font-extrabold">-</button>
+                                <input type="number" min="0" data-p2-contre="${escapeHtml(p.id)}" value="${escapeHtml(contreVal)}" placeholder="0"
+                                    class="w-11 text-center font-extrabold bg-white border border-rose-200 rounded-md py-1">
+                                <button type="button" data-p2-step-pid="${escapeHtml(p.id)}" data-p2-step-field="contre" data-p2-step-delta="1" class="w-6 h-6 rounded-md bg-white border border-rose-200 hover:bg-rose-50 font-extrabold">+</button>
+                            </div>
+                            <div class="inline-flex items-center gap-0.5 font-bold text-slate-600" title="Abstentions">
+                                <span class="mr-0.5">⚪</span>
+                                <button type="button" data-p2-step-pid="${escapeHtml(p.id)}" data-p2-step-field="abst" data-p2-step-delta="-1" class="w-6 h-6 rounded-md bg-white border border-slate-200 hover:bg-slate-100 font-extrabold">-</button>
+                                <input type="number" min="0" data-p2-abst="${escapeHtml(p.id)}" value="${escapeHtml(abstVal)}" placeholder="0"
+                                    class="w-11 text-center font-extrabold bg-white border border-slate-200 rounded-md py-1">
+                                <button type="button" data-p2-step-pid="${escapeHtml(p.id)}" data-p2-step-field="abst" data-p2-step-delta="1" class="w-6 h-6 rounded-md bg-white border border-slate-200 hover:bg-slate-100 font-extrabold">+</button>
+                            </div>
+                            <button type="button" data-p2-save-votes="${escapeHtml(p.id)}" class="px-3 py-1.5 rounded-lg bg-indigo-900 hover:bg-indigo-800 text-white font-bold">
+                                Enregistrer les voix
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -1204,6 +1353,23 @@ window.CCMVR_APP = (function () {
             });
         });
 
+        listEl.querySelectorAll('[data-p2-top3]').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const pid = btn.getAttribute('data-p2-top3');
+                if (state.basketDraftIds.includes(pid)) {
+                    state.basketDraftIds = state.basketDraftIds.filter(x => x !== pid);
+                } else {
+                    if (state.basketDraftIds.length >= CFG.MAX_PANIER_COMMUNE) {
+                        showToast('Votre Top 3 communal est limité à 3 propositions. Retirez-en une d’abord.', 'warning');
+                        return;
+                    }
+                    state.basketDraftIds = [...state.basketDraftIds, pid];
+                }
+                renderPhase2View();
+                await persistBasketOrderSilent();
+            });
+        });
+
         listEl.querySelectorAll('[data-p2-merge]').forEach(cb => {
             cb.addEventListener('change', () => {
                 const pid = cb.getAttribute('data-p2-merge');
@@ -1213,7 +1379,7 @@ window.CCMVR_APP = (function () {
             });
         });
 
-        const saveVoteDetail = (pid, delayMs = 350) => {
+        const saveVoteDetail = (pid, delayMs = 0) => {
             const code = state.communeCodeByCommune[state.commune] || '';
             const parseVal = sel => {
                 const el = listEl.querySelector(sel);
@@ -1236,25 +1402,11 @@ window.CCMVR_APP = (function () {
             if (state.p2VoteTimers[pid]) clearTimeout(state.p2VoteTimers[pid]);
             state.p2VoteTimers[pid] = setTimeout(async () => {
                 delete state.p2VoteTimers[pid];
-                const prevTop3 = state.basketDraftIds.join(',');
                 try {
-                    const res = await API.setCommuneVoteDetail(state.commune, state.currentTheme, code, pid, pour, contre, abst, validePar);
-                    state.basketDraftIds = Array.isArray(res && res.top3_ids) ? res.top3_ids : [];
-                    state.catalogItems = [...state.catalogItems].sort((a, b) => {
-                        const diffPour = Number(b.voix_commune_assemblee || 0) - Number(a.voix_commune_assemblee || 0);
-                        if (diffPour !== 0) return diffPour;
-                        const netB = Number(b.voix_commune_assemblee || 0) - Number(b.voix_commune_contre || 0);
-                        const netA = Number(a.voix_commune_assemblee || 0) - Number(a.voix_commune_contre || 0);
-                        return netB - netA;
-                    });
+                    await API.setCommuneVoteDetail(state.commune, state.currentTheme, code, pid, pour, contre, abst, validePar);
                     renderPhase2View();
                     setP2SaveStatus('saved');
-                    if (state.overviewByTheme[state.currentTheme]) {
-                        state.overviewByTheme[state.currentTheme].commune_basket_count = state.basketDraftIds.length;
-                    }
-                    if (state.basketDraftIds.join(',') !== prevTop3) {
-                        showToast('Top 3 communal mis à jour et enregistré automatiquement.', 'success');
-                    }
+                    if (delayMs === 0) showToast('Voix enregistrées.', 'success');
                 } catch (err) {
                     setP2SaveStatus('error');
                     showToast(err.message, 'error');
@@ -1262,9 +1414,9 @@ window.CCMVR_APP = (function () {
             }, delayMs);
         };
 
-        listEl.querySelectorAll('[data-p2-pour], [data-p2-contre], [data-p2-abst]').forEach(inp => {
-            inp.addEventListener('change', () => {
-                const pid = inp.getAttribute('data-p2-pour') || inp.getAttribute('data-p2-contre') || inp.getAttribute('data-p2-abst');
+        listEl.querySelectorAll('[data-p2-save-votes]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const pid = btn.getAttribute('data-p2-save-votes');
                 if (pid) saveVoteDetail(pid, 0);
             });
         });
@@ -1285,14 +1437,14 @@ window.CCMVR_APP = (function () {
 
     async function persistBasketOrderSilent() {
         const code = state.communeCodeByCommune[state.commune] || '';
-        if (!code || state.basketDraftIds.length === 0) return;
-        const validePar = (document.getElementById('p2-valide-par')?.value || '').trim() || (state.elu ? `${state.elu.prenom} ${state.elu.nom}` : 'Vote conseil municipal');
+        if (!code) return;
+        const validePar = (document.getElementById('p2-valide-par')?.value || '').trim() || (state.elu ? `${state.elu.prenom} ${state.elu.nom}` : 'Conseil municipal');
         try {
             setP2SaveStatus('saving');
             await API.saveCommuneBasket(state.commune, state.currentTheme, code, state.basketDraftIds, validePar);
             setP2SaveStatus('saved');
             await refreshUserOverview();
-            showToast('Ordre du Top 3 enregistré automatiquement.', 'success');
+            showToast(`Top 3 communal enregistré (${state.basketDraftIds.length}/3).`, 'success');
         } catch (err) {
             setP2SaveStatus('error');
             showToast(err.message, 'error');
@@ -2277,6 +2429,8 @@ window.CCMVR_APP = (function () {
         document.getElementById('btn-view-list').addEventListener('click', () => setThemesViewMode('list'));
         document.getElementById('btn-themes-tab-constellation').addEventListener('click', () => setThemesPlanTab('constellation'));
         document.getElementById('btn-themes-tab-timeline').addEventListener('click', () => setThemesPlanTab('timeline'));
+        document.getElementById('btn-tl-mode-road').addEventListener('click', () => setTimelineDisplayMode('road'));
+        document.getElementById('btn-tl-mode-cols').addEventListener('click', () => setTimelineDisplayMode('cols'));
         document.getElementById('timeline-search-input').addEventListener('input', e => {
             state.timelineSearch = e.target.value || '';
             renderMandatTimeline();

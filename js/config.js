@@ -1,4 +1,4 @@
-// Configuration centrale de l'application Plan-guide CCMVR 2026-2032 (v4.1)
+// Configuration centrale de l'application Plan-guide CCMVR 2026-2032 (v4.4)
 window.CCMVR_CONFIG = (function () {
     const SUPABASE_URL = 'https://bnloivgpihtsxydjkgyc.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_fbKnhaRTGyEX-5efiKHpuQ_PngXFvvt';
@@ -181,7 +181,7 @@ window.CCMVR_CONFIG = (function () {
     ];
 
     const ENJEUX_CCMVR = ['Éthique', 'Ambition', 'Conviction', 'Exigence'];
-    const DECISIONS_COMMISSION = ['Retenue', 'À reformuler', 'À redimensionner', 'Renvoyée aux communes', 'Écartée'];
+    const DECISIONS_COMMISSION = ['Retenue', 'Non retenue'];
 
     const PUBLICS_CIBLES = [
         'Tous les habitants',

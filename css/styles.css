@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CCMVR · Plan-guide du mandat 2026–2032 (v4.3)
+   CCMVR · Plan-guide du mandat 2026–2032 (v4.4)
    Charte officielle : Indigo #42396B · Anis #BDC106 · Orange #EA8E00 · Framboise #E4093B · Jaune #FDCB02
    ========================================================================== */
 
@@ -488,7 +488,89 @@ body.has-projector-fullscreen .step.active {
         transition-duration: 0.01ms !important;
         scroll-behavior: auto !important;
     }
-    .mesh-bg, .cloud-bubble { animation: none !important; }
+    .mesh-bg, .cloud-bubble, .mandat-road-card { animation: none !important; opacity: 1 !important; transform: none !important; }
+}
+
+/* Frise chronologique animée du Plan de mandat (Étape 5) */
+.mandat-road-wrap {
+    position: relative;
+    padding: 0.5rem 0 1.5rem;
+}
+
+.mandat-road-rail {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    transform: translateX(-50%);
+    border-radius: 9999px;
+    background: linear-gradient(180deg, #059669 0%, #ea8e00 50%, #42396b 100%);
+    opacity: 0.28;
+    pointer-events: none;
+}
+
+.mandat-milestone-pill {
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.55rem 1.25rem;
+    border-radius: 9999px;
+    color: #ffffff;
+    font-weight: 800;
+    font-size: 0.85rem;
+    box-shadow: 0 10px 25px -8px rgba(15, 23, 42, 0.35);
+}
+
+.mandat-road-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 3rem 1fr;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.mandat-road-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 9999px;
+    border: 3px solid #ffffff;
+    box-shadow: 0 0 0 4px rgba(66, 57, 107, 0.14);
+    margin: 0 auto;
+    z-index: 2;
+}
+
+.mandat-road-card {
+    opacity: 0;
+    transform: translateY(16px);
+    animation: mandatCardReveal 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    animation-delay: calc(var(--card-idx, 0) * 55ms);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.mandat-road-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 14px 28px -12px rgba(66, 57, 107, 0.25);
+}
+
+@keyframes mandatCardReveal {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 820px) {
+    .mandat-road-rail {
+        left: 16px;
+        transform: none;
+    }
+    .mandat-road-row {
+        grid-template-columns: 32px 1fr;
+    }
+    .mandat-road-spacer {
+        display: none;
+    }
 }
 
 @media print {

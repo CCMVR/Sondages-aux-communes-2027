@@ -1,5 +1,5 @@
 -- ============================================================================
--- CCMVR · Plan-guide du mandat 2026-2032 — Enquête auprès des communes (v4.1)
+-- CCMVR · Plan-guide du mandat 2026-2032 — Enquête auprès des communes (v4.4)
 -- Démarche en 5 étapes / 5 phases pilotées en Admin :
 --   Étape 1 : Boîte à idées individuelle (confidentialité stricte + édition/suppression)
 --   Étape 2 : Sélection en conseil municipal (vote Pour/Contre/Abstention + Top 3 automatique)
@@ -3596,3 +3596,107 @@ BEGIN
     );
 END;
 $$;
+
+-- ============================================================================
+-- 5.13 Évolutions v4.4 : Uniformisation Étape 2 = Étape 3 (vote séparé du Top 3)
+-- ============================================================================
+
+CREATE OR REPLACE FUNCTION public.mandat2027_commune_set_vote_detail(
+    p_commune text,
+    p_thematique text,
+    p_code text,
+    p_proposition_id uuid,
+    p_pour integer,
+    p_contre integer,
+    p_abstention integer,
+    p_valide_par text DEFAULT '',
+    p_auto_top3 boolean DEFAULT false
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_commune text := trim(coalesce(p_commune, ''));
+    v_theme text := trim(coalesce(p_thematique, ''));
+    v_existing_valide_par text := '';
+    v_valide_par text := '';
+    v_top3_ids uuid[] := '{}';
+    v_pid uuid;
+    v_idx integer := 0;
+BEGIN
+    IF public.mandat2027_resolve_phase(v_theme) <> 2 THEN
+        RAISE EXCEPTION 'La consolidation communale (Étape 2) n''est pas ouverte pour cette thématique.';
+    END IF;
+    IF NOT public.mandat2027_verify_commune_code(v_commune, p_code) THEN
+        RAISE EXCEPTION 'Code d''accès communal invalide.';
+    END IF;
+    IF (p_pour IS NOT NULL AND p_pour < 0)
+       OR (p_contre IS NOT NULL AND p_contre < 0)
+       OR (p_abstention IS NOT NULL AND p_abstention < 0) THEN
+        RAISE EXCEPTION 'Les nombres de voix doivent être positifs ou nuls.';
+    END IF;
+
+    UPDATE public.mandat2027_propositions
+    SET voix_commune_assemblee = p_pour,
+        voix_commune_contre = p_contre,
+        voix_commune_abstention = p_abstention
+    WHERE id = p_proposition_id
+      AND commune = v_commune
+      AND thematique = v_theme
+      AND statut = 'active';
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Proposition introuvable pour cette commune et cette thématique.';
+    END IF;
+
+    IF p_auto_top3 THEN
+        SELECT b.valide_par INTO v_existing_valide_par
+        FROM public.mandat2027_paniers_communes b
+        WHERE b.commune = v_commune AND b.thematique = v_theme
+        ORDER BY b.rang ASC
+        LIMIT 1;
+
+        v_valide_par := COALESCE(NULLIF(trim(coalesce(p_valide_par, '')), ''), NULLIF(trim(coalesce(v_existing_valide_par, '')), ''), 'Vote conseil municipal');
+
+        SELECT COALESCE(array_agg(sub.id ORDER BY sub.ord), '{}')
+        INTO v_top3_ids
+        FROM (
+            SELECT
+                p.id,
+                ROW_NUMBER() OVER (
+                    ORDER BY COALESCE(p.voix_commune_assemblee, 0) DESC,
+                             (COALESCE(p.voix_commune_assemblee, 0) - COALESCE(p.voix_commune_contre, 0)) DESC,
+                             COALESCE(b.rang, 99) ASC,
+                             p.created_at ASC
+                ) AS ord
+            FROM public.mandat2027_propositions p
+            LEFT JOIN public.mandat2027_paniers_communes b
+                   ON b.proposition_id = p.id AND b.commune = v_commune AND b.thematique = v_theme
+            WHERE p.commune = v_commune
+              AND p.thematique = v_theme
+              AND p.statut = 'active'
+              AND COALESCE(p.voix_commune_assemblee, 0) > 0
+            LIMIT 3
+        ) sub;
+
+        DELETE FROM public.mandat2027_paniers_communes
+        WHERE commune = v_commune AND thematique = v_theme;
+
+        FOREACH v_pid IN ARRAY v_top3_ids LOOP
+            v_idx := v_idx + 1;
+            INSERT INTO public.mandat2027_paniers_communes (commune, thematique, proposition_id, rang, valide_par, updated_at)
+            VALUES (v_commune, v_theme, v_pid, v_idx, v_valide_par, now());
+        END LOOP;
+    END IF;
+
+    RETURN jsonb_build_object(
+        'id', p_proposition_id,
+        'voix_commune_assemblee', p_pour,
+        'voix_commune_contre', p_contre,
+        'voix_commune_abstention', p_abstention
+    );
+END;
+$$;
+GRANT EXECUTE ON FUNCTION public.mandat2027_commune_set_vote_detail(text, text, text, uuid, integer, integer, integer, text, boolean) TO anon, authenticated;

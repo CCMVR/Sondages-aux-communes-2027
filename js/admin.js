@@ -1,4 +1,4 @@
-// Tableau de bord Administrateur (v4.1) — Pilotage phases, Synthèse DGS, Fusion doublons, Paniers, Séance Commission, Analyse technicien & Exports
+// Tableau de bord Administrateur (v4.4) — Pilotage phases, Synthèse DGS, Fusion doublons, Paniers, Séance Commission, Analyse technicien & Exports
 window.CCMVR_ADMIN = (function () {
     const CFG = window.CCMVR_CONFIG;
     const API = window.CCMVR_API;
@@ -1406,8 +1406,8 @@ window.CCMVR_ADMIN = (function () {
                     </div>
                     <div class="text-2xl leading-none mb-1">${t.icon}</div>
                     <div class="text-xs font-bold text-slate-800 leading-tight line-clamp-2">${escapeHtml(t.shortLabel)}</div>
-                    <div class="mt-1 text-xs font-semibold ${done ? 'text-emerald-700' : 'text-slate-600'}">
-                        ${top3.length > 0 ? `${analyzed}/${top3.length} analysées` : 'Aucun Top 3'}
+                    <div class="mt-1 text-xs font-semibold ${done ? 'text-emerald-700' : (top3.length > 0 ? 'text-sky-700' : 'text-slate-600')}">
+                        ${top3.length === 0 ? 'Aucun Top 3' : (done ? `${top3.length} axes · Analysé ✓` : `${top3.length} axes · ${analyzed}/${top3.length} analysé(s)`)}
                     </div>
                 </button>
             `;
