@@ -195,7 +195,6 @@ window.CCMVR_APP = (function () {
 
     async function loadPublicPhasesState() {
         renderAccueilTimeline();
-        renderAccueilDispositif5Etapes();
         try {
             state.phasesState = await API.getPhasesState();
             renderAccueilPhaseBanner();
@@ -211,101 +210,61 @@ window.CCMVR_APP = (function () {
         const ps = state.phasesState || { phase_globale: 1, mode_pilotage: 'manuel' };
         const activePhase = Number(ps.phase_globale || 1);
         const fmt = d => d ? new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' }) : '';
-        const steps = [
-            {
-                num: 1,
-                icon: '💡',
-                label: 'Boîte à idées',
-                deadline: 'Jusqu’au 31/01',
-                sub: '0 à 3 idées individuelles'
-            },
-            {
-                num: 2,
-                icon: '🏛️',
-                label: 'Conseil municipal',
-                deadline: ps.mode_pilotage === 'dates' && ps.date_debut_phase2 ? `Dès le ${fmt(ps.date_debut_phase2)}` : 'Jusqu’au 31/03',
-                sub: 'Votes & Top 3 communal'
-            },
-            {
-                num: 3,
-                icon: '⚖️',
-                label: 'Commission EPCI',
-                deadline: ps.mode_pilotage === 'dates' && ps.date_debut_phase3 ? `Dès le ${fmt(ps.date_debut_phase3)}` : 'Printemps',
-                sub: 'Top 3 communautaire'
-            },
-            {
-                num: 4,
-                icon: '🛠️',
-                label: 'Analyse technicien',
-                deadline: ps.mode_pilotage === 'dates' && ps.date_debut_phase4 ? `Dès le ${fmt(ps.date_debut_phase4)}` : 'Instruction',
-                sub: 'Compétence & faisabilité'
-            },
-            {
-                num: 5,
-                icon: '🎯',
-                label: 'Plan de mandat',
-                deadline: ps.mode_pilotage === 'dates' && ps.date_debut_phase5 ? `Dès le ${fmt(ps.date_debut_phase5)}` : 'Restitution',
-                sub: '3 axes & frise 2026–2032'
-            }
-        ];
+        const accents = ['#42396B', '#EA8E00', '#059669', '#0284c7', '#E4093B'];
+        const dates = {
+            2: ps.mode_pilotage === 'dates' && ps.date_debut_phase2 ? `Dès le ${fmt(ps.date_debut_phase2)}` : null,
+            3: ps.mode_pilotage === 'dates' && ps.date_debut_phase3 ? `Dès le ${fmt(ps.date_debut_phase3)}` : null,
+            4: ps.mode_pilotage === 'dates' && ps.date_debut_phase4 ? `Dès le ${fmt(ps.date_debut_phase4)}` : null,
+            5: ps.mode_pilotage === 'dates' && ps.date_debut_phase5 ? `Dès le ${fmt(ps.date_debut_phase5)}` : null
+        };
+        const steps = (CFG.DISPOSITIF_ETAPES || []).map((st, idx) => ({
+            num: st.num,
+            label: st.title,
+            deadline: dates[st.num] || st.period,
+            sub: st.desc,
+            actor: st.actor,
+            accent: accents[idx] || '#42396B'
+        }));
+
         el.innerHTML = steps.map(s => {
             const done = s.num < activePhase;
             const current = s.num === activePhase;
             const cardCls = current
                 ? 'bg-white border-2 border-ccmvr_orange shadow-md'
                 : done
-                    ? 'bg-emerald-50/80 border border-emerald-200'
-                    : 'bg-white/80 border border-slate-200';
+                    ? 'bg-emerald-50/70 border border-emerald-200'
+                    : 'bg-white/90 border border-slate-200';
             const dotCls = current
                 ? 'bg-ccmvr_orange text-white active-pulse'
                 : done
                     ? 'bg-emerald-600 text-white'
-                    : 'bg-slate-200 text-slate-700';
+                    : 'bg-slate-100 text-slate-700 border border-slate-200';
             const statusPill = current
                 ? '<span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-extrabold uppercase tracking-wide">En cours</span>'
                 : done
                     ? '<span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-extrabold uppercase tracking-wide">Terminée</span>'
-                    : '<span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-bold uppercase tracking-wide">À venir</span>';
+                    : '<span class="text-[11px] font-semibold text-slate-500">' + escapeHtml(s.deadline) + '</span>';
             return `
-                <div class="p-4 rounded-2xl ${cardCls} flex flex-col gap-2.5 transition-all">
-                    <div class="flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-2.5">
-                            <div class="timeline-step-dot ${dotCls}">${done ? '✓' : s.num}</div>
-                            <span class="text-lg leading-none">${s.icon}</span>
+                <div class="rounded-2xl ${cardCls} overflow-hidden flex flex-col justify-between transition-all">
+                    <div class="h-1.5 w-full" style="background:${s.accent};"></div>
+                    <div class="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
+                        <div class="space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="timeline-step-dot ${dotCls}">${done ? '✓' : `0${s.num}`}</div>
+                                ${statusPill}
+                            </div>
+                            <div>
+                                <div class="text-sm font-extrabold text-slate-900 leading-snug">${escapeHtml(s.label)}</div>
+                                <div class="text-xs text-slate-600 mt-0.5">${escapeHtml(s.sub)}</div>
+                            </div>
                         </div>
-                        <div class="flex items-center gap-1.5 flex-wrap justify-end">
-                            <span class="text-[11px] font-bold text-ccmvr_indigo bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-100">${escapeHtml(s.deadline)}</span>
-                            ${statusPill}
+                        <div class="pt-2 border-t border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                            ${escapeHtml(s.actor)}
                         </div>
-                    </div>
-                    <div>
-                        <div class="text-sm font-extrabold text-slate-900 leading-snug">${escapeHtml(s.label)}</div>
-                        <div class="text-xs text-slate-600 mt-0.5 leading-relaxed">${escapeHtml(s.sub)}</div>
                     </div>
                 </div>
             `;
         }).join('');
-    }
-
-    function renderAccueilDispositif5Etapes() {
-        const container = document.getElementById('accueil-5-etapes');
-        if (!container || !CFG.DISPOSITIF_ETAPES) return;
-        container.innerHTML = CFG.DISPOSITIF_ETAPES.map(st => `
-            <div class="p-4 rounded-2xl border-2 ${st.colorClass} flex flex-col justify-between gap-3 shadow-sm hover:shadow-md transition-shadow">
-                <div class="space-y-2">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="px-2.5 py-1 rounded-full text-xs font-extrabold ${st.badgeClass}">Étape ${st.num}</span>
-                        <span class="text-xl leading-none">${st.icon}</span>
-                    </div>
-                    <div class="inline-block px-2 py-0.5 rounded-md text-[11px] font-bold ${st.pillClass}">${escapeHtml(st.period)}</div>
-                    <h3 class="text-sm font-extrabold text-slate-900 leading-snug">${escapeHtml(st.title)}</h3>
-                    <p class="text-xs text-slate-600 leading-relaxed">${escapeHtml(st.desc)}</p>
-                </div>
-                <div class="pt-2 border-t border-slate-200/70 text-[11px] font-bold text-slate-700">
-                    👤 ${escapeHtml(st.actor)}
-                </div>
-            </div>
-        `).join('');
     }
 
     function renderAccueilPhaseBanner() {

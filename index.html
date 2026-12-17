@@ -28,7 +28,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
-    <link rel="stylesheet" href="./css/styles.css?v=4.1">
+    <link rel="stylesheet" href="./css/styles.css?v=4.2">
 </head>
 
 <body class="antialiased selection:bg-amber-200 selection:text-indigo-950">
@@ -76,7 +76,7 @@
                             Construisons ensemble les actions du mandat <span class="text-ccmvr_indigo">2026–2032</span>
                         </h1>
                         <p class="text-sm sm:text-base text-slate-600 mb-6 max-w-2xl mx-auto lg:mx-0">
-                            Une démarche progressive en 3 temps de contribution, puis d’analyse technique et de restitution, pour bâtir le Plan-guide du territoire.
+                            Recensez, priorisez et planifiez les actions du mandat sur les 14 communes de la CCMVR.
                         </p>
 
                         <div id="resume-session-card" class="hidden mb-6 p-4 rounded-2xl bg-gradient-to-r from-indigo-50 to-amber-50/70 border border-indigo-200/70 flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -113,30 +113,15 @@
                     </div>
                 </div>
 
-                <!-- Frise visuelle pleine largeur des 3 temps de saisie (sans débordement) -->
-                <div class="mt-8 pt-6 border-t border-indigo-950/10">
-                    <div class="flex items-center justify-between gap-2 mb-3">
-                        <span class="text-xs font-extrabold uppercase tracking-widest text-ccmvr_indigo">Avancement de la démarche (5 étapes)</span>
-                        <span class="text-xs text-slate-500">Calendrier territorial 2027</span>
+                <!-- Frise visuelle unique des 5 étapes de la démarche -->
+                <div class="mt-8 pt-6 border-t border-indigo-950/10 space-y-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-extrabold uppercase tracking-widest text-ccmvr_indigo">Les 5 étapes de la démarche</span>
+                        <span class="text-xs font-medium text-slate-500">Plan-guide 2026–2032</span>
                     </div>
                     <div id="accueil-timeline" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-left"></div>
-                </div>
-
-                <!-- Parcours détaillé en 5 étapes -->
-                <div id="accueil-dispositif-section" class="mt-8 pt-7 border-t border-indigo-950/10 space-y-5">
-                    <div class="text-center lg:text-left">
-                        <span class="text-xs font-extrabold uppercase tracking-widest text-ccmvr_orange">Mode d’emploi du dispositif</span>
-                        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">Comment ça fonctionne ? Les 5 étapes et votre rôle</h2>
-                        <p class="text-xs sm:text-sm text-slate-600 mt-1">De la boîte à idées individuelle jusqu’à la présentation finale aux élus et aux agents.</p>
-                    </div>
-
-                    <div id="accueil-5-etapes" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3.5"></div>
-
-                    <div class="p-4 rounded-2xl bg-indigo-50/80 border border-indigo-100 flex flex-col sm:flex-row sm:items-center gap-3 text-xs text-indigo-950">
-                        <span class="w-8 h-8 rounded-xl bg-ccmvr_indigo text-white flex items-center justify-center text-base shrink-0">🔒</span>
-                        <div>
-                            <strong>Confidentialité &amp; cloisonnement garantis :</strong> en Étape 1, chaque élu répond de son côté sans voir les idées des autres. En Étape 2, chaque conseil municipal ne voit que les propositions de sa commune. En Étape 3, chaque commission EPCI n’étudie que les Top 3 remontés sur sa thématique.
-                        </div>
+                    <div class="pl-3.5 py-2 border-l-4 border-ccmvr_indigo bg-indigo-50/50 rounded-r-xl text-xs text-slate-700">
+                        <strong class="text-ccmvr_indigo">Confidentialité garantie :</strong> chaque élu, commune et commission n’accède qu’à son propre périmètre.
                     </div>
                 </div>
             </section>
@@ -1150,12 +1135,12 @@
 
     <div id="print-fiche-container" class="hidden"></div>
 
-    <script src="./js/config.js?v=4.1"></script>
-    <script src="./js/map-data.js?v=4.1"></script>
-    <script src="./js/api.js?v=4.1"></script>
-    <script src="./js/map-ui.js?v=4.1"></script>
-    <script src="./js/app.js?v=4.1"></script>
-    <script src="./js/admin.js?v=4.1"></script>
+    <script src="./js/config.js?v=4.2"></script>
+    <script src="./js/map-data.js?v=4.2"></script>
+    <script src="./js/api.js?v=4.2"></script>
+    <script src="./js/map-ui.js?v=4.2"></script>
+    <script src="./js/app.js?v=4.2"></script>
+    <script src="./js/admin.js?v=4.2"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             window.CCMVR_APP.init();
