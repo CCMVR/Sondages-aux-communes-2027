@@ -66,7 +66,7 @@ window.CCMVR_MAP_UI = (function () {
                     style="font-size:8.5px; opacity:0.9;"
                     x="${c.cx}"
                     y="${c.cy + 8}"
-                >${st.count} prop. · ${st.points} pts</text>` : ''}
+                >${st.count} fiche(s)</text>` : ''}
             </g>`;
         }).join('');
 
@@ -92,7 +92,7 @@ window.CCMVR_MAP_UI = (function () {
                 const x = clientX - rect.left;
                 const y = clientY - rect.top;
                 if (mode === 'admin') {
-                    tooltip.innerHTML = `${escapeHtml(communeName)} · ${st.count} prop. · ${st.points} pts · ${st.elus} élu(s)`;
+                    tooltip.innerHTML = `${escapeHtml(communeName)} · ${st.count} fiche(s) déposée(s)`;
                 } else {
                     tooltip.innerHTML = `Cliquer pour choisir <strong>${escapeHtml(communeName)}</strong>`;
                 }

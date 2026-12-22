@@ -1,4 +1,4 @@
-// Configuration centrale de l'application Plan-guide CCMVR 2026-2032 (v4.4)
+// Configuration centrale de l'application Plan-guide CCMVR 2026-2032 (v5.0)
 window.CCMVR_CONFIG = (function () {
     const SUPABASE_URL = 'https://bnloivgpihtsxydjkgyc.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_fbKnhaRTGyEX-5efiKHpuQ_PngXFvvt';
@@ -41,41 +41,33 @@ window.CCMVR_CONFIG = (function () {
         1: {
             num: 1,
             short: 'Étape 1',
-            deadline: 'Jusqu’au 31/01',
-            title: 'Boîte à idées individuelle',
-            desc: 'Chaque élu dépose de 0 à 3 idées par thématique de son côté, en toute confidentialité.',
+            deadline: 'Jusqu’au 15/02',
+            title: 'Instance municipale',
+            desc: 'Chaque commune crée de 0 à 3 fiches action par thématique (sans classement ni adhésion).',
             badgeClass: 'bg-indigo-100 text-indigo-900 border-indigo-200'
         },
         2: {
             num: 2,
             short: 'Étape 2',
             deadline: 'Jusqu’au 31/03',
-            title: 'Sélection en conseil municipal',
-            desc: 'Chaque commune examine uniquement ses propres idées (anonymisées), vote à main levée et arrête son Top 3 par catégorie.',
+            title: 'Commission EPCI',
+            desc: 'Chaque commission examine les fiches communales, mesure le taux d’adhésion (%) et retient automatiquement de 0 à 3 actions.',
             badgeClass: 'bg-amber-100 text-amber-900 border-amber-200'
         },
         3: {
             num: 3,
             short: 'Étape 3',
-            deadline: 'Commissions EPCI',
-            title: 'Arbitrage en commission EPCI',
-            desc: 'Chaque commission étudie uniquement les Top 3 remontés par les communes sur sa thématique pour élire son Top 3 communautaire.',
-            badgeClass: 'bg-emerald-100 text-emerald-900 border-emerald-200'
+            deadline: 'Jusqu’au 15/05',
+            title: 'Analyse de faisabilité',
+            desc: 'Partenariat techniciens & élus (accès réservé à l’Administration) : compétence EPCI, cohérence financière et faisabilité.',
+            badgeClass: 'bg-sky-100 text-sky-900 border-sky-200'
         },
         4: {
             num: 4,
             short: 'Étape 4',
-            deadline: 'Instruction technique',
-            title: 'Analyse technicien',
-            desc: 'Votes en commission clos. Les services techniques analysent la compétence EPCI, la cohérence financière et la faisabilité.',
-            badgeClass: 'bg-sky-100 text-sky-900 border-sky-200'
-        },
-        5: {
-            num: 5,
-            short: 'Étape 5',
-            deadline: 'Plan de mandat',
+            deadline: 'À partir du 15/05',
             title: 'Plan de mandat définitif',
-            desc: 'Découvrez les 3 axes retenus par commission et la frise chronologique du mandat 2026–2032.',
+            desc: 'Consultation libre des 0 à 3 axes retenus par thématique et de la frise chronologique 2026–2032.',
             badgeClass: 'bg-rose-100 text-rose-900 border-rose-200'
         }
     };
@@ -83,50 +75,40 @@ window.CCMVR_CONFIG = (function () {
     const DISPOSITIF_ETAPES = [
         {
             num: 1,
-            title: 'Boîte à idées',
-            period: 'Jusqu’au 31/01',
-            actor: 'Chaque élu',
-            desc: '0 à 3 idées par thématique',
+            title: 'Instance municipale',
+            period: 'Jusqu’au 15/02',
+            actor: 'Chaque commune',
+            desc: '0 à 3 fiches par thématique',
             colorClass: 'border-indigo-200 bg-indigo-50/60',
             badgeClass: 'bg-ccmvr_indigo text-white',
             pillClass: 'bg-indigo-100 text-indigo-900'
         },
         {
             num: 2,
-            title: 'Conseil municipal',
+            title: 'Commission EPCI',
             period: 'Jusqu’au 31/03',
-            actor: 'Chaque commune',
-            desc: 'Votes & Top 3 communal',
+            actor: 'Chaque commission',
+            desc: 'Adhésion (%) · 0 à 3 actions',
             colorClass: 'border-amber-200 bg-amber-50/70',
             badgeClass: 'bg-ccmvr_orange text-white',
             pillClass: 'bg-amber-100 text-amber-900'
         },
         {
             num: 3,
-            title: 'Commission EPCI',
-            period: 'Printemps',
-            actor: 'Chaque commission',
-            desc: 'Top 3 communautaire',
-            colorClass: 'border-emerald-200 bg-emerald-50/70',
-            badgeClass: 'bg-emerald-600 text-white',
-            pillClass: 'bg-emerald-100 text-emerald-900'
-        },
-        {
-            num: 4,
-            title: 'Analyse technicien',
-            period: 'Instruction',
-            actor: 'Services CCMVR',
+            title: 'Analyse de faisabilité',
+            period: 'Jusqu’au 15/05',
+            actor: 'Techniciens & élus',
             desc: 'Compétence & faisabilité',
             colorClass: 'border-sky-200 bg-sky-50/70',
             badgeClass: 'bg-sky-600 text-white',
             pillClass: 'bg-sky-100 text-sky-900'
         },
         {
-            num: 5,
+            num: 4,
             title: 'Plan de mandat',
-            period: 'Restitution',
-            actor: 'Élus & agents',
-            desc: '3 axes & frise 2026–2032',
+            period: 'À partir du 15/05',
+            actor: 'Accès libre',
+            desc: '0 à 3 axes & frise 2026–2032',
             colorClass: 'border-rose-200 bg-rose-50/60',
             badgeClass: 'bg-ccmvr_framboise text-white',
             pillClass: 'bg-rose-100 text-rose-900'
@@ -175,9 +157,9 @@ window.CCMVR_CONFIG = (function () {
     ];
 
     const ECHEANCES = [
-        { value: 'Début de mandat (2026-2027)', short: '2026-2027', label: 'Début de mandat', badge: 'Priorité court terme' },
-        { value: 'Milieu de mandat (2028-2029)', short: '2028-2029', label: 'Milieu de mandat', badge: 'Horizon moyen terme' },
-        { value: 'Fin de mandat (2030-2032)', short: '2030-2032', label: 'Fin de mandat', badge: 'Perspective long terme' }
+        { value: '2026-2028', short: '2026-2028', label: '2026-2028', badge: '2026–2028' },
+        { value: '2029-2030', short: '2029-2030', label: '2029-2030', badge: '2029–2030' },
+        { value: '2031-2032', short: '2031-2032', label: '2031-2032', badge: '2031–2032' }
     ];
 
     const ENJEUX_CCMVR = ['Éthique', 'Ambition', 'Conviction', 'Exigence'];
@@ -309,8 +291,8 @@ window.CCMVR_CONFIG = (function () {
         DECISIONS_COMMISSION,
         PUBLICS_CIBLES,
         BESOINS_TYPES,
-        MAX_PROPOSITIONS_PAR_ELU: 3,
-        MAX_PANIER_COMMUNE: 3,
+        MAX_FICHES_PAR_COMMUNE: 3,
+        MAX_SELECTION_COMMISSION: 3,
         getThemeById,
         escapeHtml,
         formatPortee,

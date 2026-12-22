@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CCMVR · Plan-guide du mandat 2026–2032 (v4.4)
+   CCMVR · Plan-guide du mandat 2026–2032 (v5.0)
    Charte officielle : Indigo #42396B · Anis #BDC106 · Orange #EA8E00 · Framboise #E4093B · Jaune #FDCB02
    ========================================================================== */
 
@@ -148,7 +148,7 @@ h1, h2, h3, h4, .font-display {
     animation: slideInPanel 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-/* Frise visuelle des 3 étapes sur l'accueil */
+/* Frise visuelle des 4 étapes sur l'accueil */
 .timeline-step-dot {
     width: 34px;
     height: 34px;
@@ -453,7 +453,7 @@ h1, h2, h3, h4, .font-display {
 
 .matrix-cell:hover { transform: scale(1.08); box-shadow: 0 4px 10px rgba(66, 57, 107, 0.25); }
 
-/* Mode Plein Écran Vidéoprojecteur (Étapes 2, 3 et Console Commission) */
+/* Mode Plein Écran Vidéoprojecteur (Étape 2 et Console Commission) */
 .projector-fullscreen {
     position: fixed !important;
     inset: 0 !important;
@@ -491,7 +491,7 @@ body.has-projector-fullscreen .step.active {
     .mesh-bg, .cloud-bubble, .mandat-road-card { animation: none !important; opacity: 1 !important; transform: none !important; }
 }
 
-/* Frise chronologique animée du Plan de mandat (Étape 5) */
+/* Frise chronologique animée du Plan de mandat (Étape 4) */
 .mandat-road-wrap {
     position: relative;
     padding: 0.5rem 0 1.5rem;
