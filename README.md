@@ -1,4 +1,4 @@
-# Enquête auprès des communes — Plan-guide du mandat 2026–2032 (CCMVR · v5.0)
+# Enquête auprès des communes — Plan-guide du mandat 2026–2032 (CCMVR · v5.1)
 
 Application web interactive destinée aux **14 communes de la Communauté de Communes Marches du Velay Rochebaron (CCMVR)**, aux **directeurs de pôle / agents administratifs** et aux **services techniques**, pour recenser, prioriser par adhésion, analyser en faisabilité et restituer les actions du mandat **2026–2032** dans le cadre du Plan-guide.
 
@@ -16,14 +16,13 @@ Application web interactive destinée aux **14 communes de la Communauté de Com
 - Toutes les fiches créées remontent automatiquement en Étape 2.
 
 ### Étape 2 — Commission EPCI (Jusqu’au 31/03 · Mot de passe unique requis)
-- **Accès direct** depuis l’accueil (ou QR Code `#commission=<thematique>`) via un **mot de passe unique** communiqué aux directeurs de pôle et agents administratifs, ouvrant l’accès aux **12 commissions thématiques**.
-- Avant de saisir les adhésions, l’agent en charge renseigne la **date de la commission** et le **nombre de personnes présentes**.
-- Pour chaque fiche action, saisie du **nombre brut d’adhésions** (calcul automatique du **taux d’adhésion en %** : `adhésions / présents × 100 %`).
-- **Classement et sélection automatiques** : les fiches sont classées par adhésion décroissante et les **0 à 3 premières actions** ayant au moins une adhésion sont sélectionnées automatiquement (flèches `↑`/`↓` disponibles en cas d’ex-æquo). Possibilité de **créer** ou **regrouper/fusionner** des fiches avec le formulaire complet à 10 questions, et mode plein écran vidéoprojecteur.
+- **Accès par thématique** depuis l’accueil : choix d’une commission dans la **constellation ou la vue liste** → saisie du **mot de passe unique** (communiqué aux directeurs de pôle et agents administratifs) → **page unique dédiée** pour renseigner obligatoirement la **date de la commission** et le **nombre de personnes présentes** → bouton **Continuer** vers les fiches des communes (accès direct possible par QR Code `#commission=<thematique>`).
+- Pour chaque fiche action, saisie du **nombre brut d’adhésions** (calcul automatique du **taux d’adhésion en %** avec barre de progression verte : `adhésions / présents × 100 %`).
+- **Classement et sélection automatiques** : les fiches sont classées par adhésion décroissante et les **0 à 3 premières actions** ayant au moins une adhésion sont sélectionnées automatiquement (flèches `↑`/`↓` disponibles en cas d’ex-æquo). Possibilité de **créer** ou **regrouper/fusionner** des fiches (case **`🔗 Regrouper`** avec barre flottante dès 1 fiche cochée) via le formulaire complet à 10 questions, et mode plein écran vidéoprojecteur.
 
 ### Étape 3 — Analyse de faisabilité (Jusqu’au 15/05 · Partenariat techniciens & élus · Admin uniquement)
 - **Côté public** : aucune visualisation des fiches tant que l’analyse de faisabilité n’est pas terminée.
-- **Côté Administration (`admin@ccmvr.fr` & `admin2@ccmvr.fr`)** : l’onglet **🛠️ Étape 3 · Analyse de faisabilité** propose la **constellation des 12 commissions**. Pour chaque commission, les administrateurs instruisent les actions retenues (compétence EPCI, enjeux, cohérence financière, décision, indicateurs, échéance `2026-2028` / `2029-2030` / `2031-2032`, commentaire) et peuvent **repêcher une proposition de réserve (#4, #5, #6 et suivantes)** si une action prioritaire est jugée impossible.
+- **Côté Administration (`admin@ccmvr.fr` & `admin2@ccmvr.fr`)** : l’onglet **🛠️ Étape 3 · Analyse de faisabilité** propose la **constellation des 12 commissions**. Pour chaque commission, les administrateurs instruisent les actions retenues en partenariat techniciens/élus : **Compétence EPCI**, **Faisabilité financière**, **Échéance** (`2026-2028` / `2029-2030` / `2031-2032`), **Indicateurs validés**, **Volet technique** (*Avis technicien* + *Commentaire technicien*) et **Décision politique finale** (*Avis final élu* + *Commentaire élu*). Possibilité de **repêcher une proposition de réserve (#4, #5, #6 et suivantes)** si une action prioritaire est jugée impossible.
 
 ### Étape 4 — Plan de mandat définitif (À partir du 15/05 · Accès libre en lecture seule)
 - Accessible librement **sans mot de passe** en lecture seule uniquement :
@@ -42,7 +41,7 @@ Accessible via le cadenas discret en bas à droite, avec **9 onglets** :
 6. **🛠️ Étape 3 · Analyse de faisabilité** : constellation des 12 commissions, grille d’analyse, reclassement/repêchage `#4`/`#5`/`#6` et publication en Étape 4.
 7. **Analyses & Graphiques** : 8 graphiques Chart.js.
 8. **Exports Commissions** : exports CSV Excel FR (`;`, UTF-8 BOM) et livret PDF Fiches Action.
-9. **🧪 Tests & Réinit.** *(réservé exclusivement à `admin@ccmvr.fr`)* : jeu de test (`is_test = true`) et réinitialisation totale sécurisée par saisie de `REINITIALISER`.
+9. **🧪 Tests & Réinit.** *(réservé exclusivement à `admin@ccmvr.fr`)* : injection d’un jeu de test réaliste et asymétrique (0 à 3 fiches par commune × thème, marquées `is_test = true`), purge sélective des données de test et réinitialisation totale sécurisée par saisie de `REINITIALISER`.
 
 ---
 

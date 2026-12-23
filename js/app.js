@@ -23,6 +23,7 @@ window.CCMVR_APP = (function () {
         timelineSearch: '',
         timelineDisplayMode: 'road',
         deepLinkCommissionTheme: null,
+        pendingCommissionTheme: null,
         p1Fiches: [],
         commissionData: { date_commission: null, nb_presents: null, items: [] },
         p2AdhesionTimers: {},
@@ -306,12 +307,7 @@ window.CCMVR_APP = (function () {
             renderCommuneSelector();
         });
         document.getElementById('btn-go-commission')?.addEventListener('click', () => {
-            if (state.commissionGlobalCode) {
-                enterCommissionMode();
-            } else {
-                document.getElementById('commission-global-code-input').value = '';
-                goToStep('step-commission-auth');
-            }
+            enterCommissionThemesView();
         });
         document.getElementById('btn-go-public-plan')?.addEventListener('click', () => {
             enterPublicPlanMode();
@@ -433,7 +429,53 @@ window.CCMVR_APP = (function () {
         }
     }
 
-    // --- Étape 2 : Mot de passe unique Commissions EPCI ---
+    // --- Étape 2 : Parcours Thème → Mot de passe → Page Séance → Fiches ---
+    async function enterCommissionThemesView() {
+        state.accessMode = 'commission';
+        await refreshOverview();
+        goToStep('step-themes');
+        renderConstellation();
+    }
+
+    function openCommissionAuthForTheme(themeId) {
+        state.pendingCommissionTheme = themeId || null;
+        const badge = document.getElementById('comm-auth-theme-badge');
+        if (badge) {
+            if (themeId) {
+                const th = CFG.getThemeById(themeId);
+                badge.textContent = `${th.icon} ${th.label}`;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+        document.getElementById('commission-global-code-input').value = '';
+        goToStep('step-commission-auth');
+    }
+
+    async function openCommissionSessionStep(themeId) {
+        state.currentTheme = themeId;
+        state.pendingCommissionTheme = themeId;
+        const th = CFG.getThemeById(themeId);
+        document.getElementById('comm-session-theme-icon').textContent = th.icon;
+        document.getElementById('comm-session-theme-title').textContent = th.label;
+
+        try {
+            const data = await API.getCommissionSessionV2(themeId, state.commissionGlobalCode);
+            state.commissionData = {
+                date_commission: data.date_commission || null,
+                nb_presents: data.nb_presents ? Number(data.nb_presents) : null,
+                items: data.items || []
+            };
+            document.getElementById('comm-session-date').value = state.commissionData.date_commission || '';
+            document.getElementById('comm-session-presents').value = state.commissionData.nb_presents || '';
+        } catch (err) {
+            showToast(err.message, 'error');
+            return;
+        }
+        goToStep('step-commission-session');
+    }
+
     async function submitCommissionAuthForm(e) {
         e.preventDefault();
         const code = document.getElementById('commission-global-code-input').value.trim();
@@ -449,7 +491,41 @@ window.CCMVR_APP = (function () {
                 return;
             }
             state.commissionGlobalCode = code;
-            await enterCommissionMode();
+            state.accessMode = 'commission';
+            await refreshOverview();
+            const targetTheme = state.pendingCommissionTheme || state.deepLinkCommissionTheme;
+            state.deepLinkCommissionTheme = null;
+            if (targetTheme) {
+                await openCommissionSessionStep(targetTheme);
+                return;
+            }
+            goToStep('step-themes');
+            renderConstellation();
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = prev;
+        }
+    }
+
+    async function submitCommissionSessionForm(e) {
+        e.preventDefault();
+        const themeId = state.currentTheme || state.pendingCommissionTheme;
+        if (!themeId) return;
+        const d = document.getElementById('comm-session-date').value;
+        const n = document.getElementById('comm-session-presents').value;
+        if (!d || !n || Number(n) < 1) {
+            showToast('Veuillez renseigner la date de la commission et le nombre de personnes présentes (≥ 1).', 'warning');
+            return;
+        }
+        const btn = document.getElementById('btn-comm-session-continue');
+        const prev = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = 'Enregistrement...';
+        try {
+            await API.commissionSaveSessionMeta(themeId, state.commissionGlobalCode, d, Number(n));
+            await openCommissionFichesHub(themeId);
         } catch (err) {
             showToast(err.message, 'error');
         } finally {
@@ -485,6 +561,8 @@ window.CCMVR_APP = (function () {
                 data = await API.getCommuneOverview(state.commune, state.communeCode);
             } else if (state.accessMode === 'commission' && state.commissionGlobalCode) {
                 data = await API.getCommissionOverview(state.commissionGlobalCode);
+            } else if (state.accessMode === 'commission') {
+                data = await API.getCommissionThemesPublic();
             } else {
                 data = await API.getPublicPlanOverview();
             }
@@ -756,7 +834,7 @@ window.CCMVR_APP = (function () {
         const q = (state.timelineSearch || '').trim().toLowerCase();
         return items.filter(it => {
             if (state.timelineFilterThemes.size > 0 && !state.timelineFilterThemes.has(it.thematique)) return false;
-            if (q && !`${it.intitule} ${it.description} ${it.besoin_publics} ${it.decision || ''} ${it.commentaire || ''}`.toLowerCase().includes(q)) return false;
+            if (q && !`${it.intitule} ${it.description} ${it.besoin_publics} ${it.avis_technicien || ''} ${it.commentaire_technicien || ''} ${it.decision || ''} ${it.commentaire_elu || ''} ${it.commentaire || ''}`.toLowerCase().includes(q)) return false;
             return true;
         });
     }
@@ -1066,10 +1144,45 @@ window.CCMVR_APP = (function () {
     }
 
     // --- Hub Thématique adaptatif (Étapes 1 / 2 / 3 / 4) ---
+    async function openCommissionFichesHub(themeId) {
+        state.currentTheme = themeId;
+        state.p2MergeSelection.clear();
+        const theme = CFG.getThemeById(themeId);
+        document.getElementById('hub-theme-icon').textContent = theme.icon;
+        document.getElementById('hub-theme-title').textContent = theme.label;
+        document.getElementById('hub-commune-label').textContent = 'Commission EPCI';
+
+        const pMeta = CFG.PHASES_META[2];
+        const pBadge = document.getElementById('hub-phase-badge');
+        pBadge.textContent = `${pMeta.short} · ${pMeta.title}`;
+        pBadge.className = `inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold border ${pMeta.badgeClass}`;
+
+        document.getElementById('hub-phase-1').classList.add('hidden');
+        document.getElementById('hub-phase-2').classList.remove('hidden');
+        document.getElementById('hub-phase-3').classList.add('hidden');
+        document.getElementById('hub-phase-4').classList.add('hidden');
+
+        goToStep('step-theme-hub');
+        await Promise.all([loadPhase2View(), refreshOverview()]);
+    }
+
     async function openThemeHub(themeId) {
         state.currentTheme = themeId;
         state.p2MergeSelection.clear();
         const theme = CFG.getThemeById(themeId);
+
+        await refreshOverview();
+        const phase = getPhaseForTheme(themeId);
+
+        if (phase === 2) {
+            if (!state.commissionGlobalCode) {
+                openCommissionAuthForTheme(themeId);
+                return;
+            }
+            await openCommissionSessionStep(themeId);
+            return;
+        }
+
         document.getElementById('hub-theme-icon').textContent = theme.icon;
         document.getElementById('hub-theme-title').textContent = theme.label;
         document.getElementById('hub-commune-label').textContent = state.accessMode === 'commune'
@@ -1078,8 +1191,6 @@ window.CCMVR_APP = (function () {
                 ? 'Commission EPCI'
                 : 'Plan de mandat CCMVR';
 
-        await refreshOverview();
-        const phase = getPhaseForTheme(themeId);
         const pMeta = CFG.PHASES_META[phase] || CFG.PHASES_META[1];
         const pBadge = document.getElementById('hub-phase-badge');
         pBadge.textContent = `${pMeta.short} · ${pMeta.title}`;
@@ -1099,12 +1210,6 @@ window.CCMVR_APP = (function () {
                 return;
             }
             await loadPhase1View();
-        } else if (phase === 2) {
-            if (state.accessMode !== 'commission') {
-                document.getElementById('p2-catalog-list').innerHTML = '<div class="p-6 rounded-2xl bg-amber-50 border border-amber-200 text-center text-sm text-amber-900">Cette thématique est en Étape 2 (Commission EPCI). Accédez-y via le mot de passe unique depuis l’accueil.</div>';
-                return;
-            }
-            await loadPhase2View();
         } else if (phase === 4) {
             await loadPhase4View();
         }
@@ -1200,8 +1305,6 @@ window.CCMVR_APP = (function () {
                 nb_presents: data.nb_presents ? Number(data.nb_presents) : null,
                 items: data.items || []
             };
-            document.getElementById('p2-session-date').value = state.commissionData.date_commission || '';
-            document.getElementById('p2-session-presents').value = state.commissionData.nb_presents || '';
             renderPhase2View();
         } catch (err) {
             listEl.innerHTML = `<div class="text-sm text-rose-600 py-6 text-center">${escapeHtml(err.message)}</div>`;
@@ -1214,21 +1317,31 @@ window.CCMVR_APP = (function () {
         const nbPresents = state.commissionData.nb_presents;
         const sessionReady = Boolean(dateComm && nbPresents && nbPresents >= 1);
 
-        const sessStatusEl = document.getElementById('p2-session-status');
-        if (sessStatusEl) {
+        const sessSummaryEl = document.getElementById('p2-session-summary-bar');
+        if (sessSummaryEl) {
             if (sessionReady) {
                 const dateFmt = new Date(`${dateComm}T00:00:00`).toLocaleDateString('fr-FR');
-                sessStatusEl.className = 'text-xs font-bold text-emerald-700';
-                sessStatusEl.textContent = `✓ Séance configurée : ${dateFmt} · ${nbPresents} présent(s)`;
+                sessSummaryEl.textContent = `📅 Séance du ${dateFmt} · ${nbPresents} personne(s) présente(s)`;
             } else {
-                sessStatusEl.className = 'text-xs font-bold text-amber-700';
-                sessStatusEl.textContent = '⚠️ Renseignez la date et le nombre de présents pour saisir les adhésions';
+                sessSummaryEl.textContent = '⚠️ Date et nombre de présents non renseignés';
             }
         }
 
         const mergeBar = document.getElementById('p2-merge-bar');
-        mergeBar.classList.toggle('hidden', state.p2MergeSelection.size < 2);
-        document.getElementById('p2-merge-count').textContent = state.p2MergeSelection.size;
+        const mergeCount = state.p2MergeSelection.size;
+        mergeBar.classList.toggle('hidden', mergeCount < 1);
+        document.getElementById('p2-merge-count').textContent = mergeCount;
+        const mergeHint = document.getElementById('p2-merge-hint');
+        const mergeOpenBtn = document.getElementById('btn-p2-open-merge');
+        if (mergeHint && mergeOpenBtn) {
+            if (mergeCount === 1) {
+                mergeHint.textContent = 'fiche sélectionnée — cochez au moins 1 autre fiche similaire pour les regrouper';
+                mergeOpenBtn.disabled = true;
+            } else {
+                mergeHint.textContent = 'fiches sélectionnées — prêtes à être regroupées en 1 fiche action';
+                mergeOpenBtn.disabled = false;
+            }
+        }
 
         const items = state.commissionData.items || [];
         const top3Items = items
@@ -1306,12 +1419,13 @@ window.CCMVR_APP = (function () {
             const top3Idx = p.retenue_top3 ? top3Items.findIndex(x => x.id === p.id) + 1 : null;
 
             return `
-                <div class="p-4 sm:p-5 rounded-2xl bg-white border-2 ${p.retenue_top3 ? 'border-amber-400 shadow-md' : 'border-slate-200'} space-y-3">
+                <div class="p-4 sm:p-5 rounded-2xl bg-white border-2 ${checkedMerge ? 'fiche-merge-selected' : (p.retenue_top3 ? 'border-amber-400 shadow-md' : 'border-slate-200')} space-y-3 transition-all">
                     <div class="flex flex-wrap items-start justify-between gap-2">
                         <div class="flex items-start gap-2.5 min-w-0 flex-1">
-                            <input type="checkbox" data-p2-merge="${escapeHtml(p.id)}" ${checkedMerge ? 'checked' : ''}
-                                title="Sélectionner pour regrouper avec une autre fiche"
-                                class="mt-1 w-4 h-4 accent-indigo-900 shrink-0 cursor-pointer">
+                            <label class="merge-toggle-pill ${checkedMerge ? 'selected' : ''} shrink-0 mt-0.5" title="Cocher 2 fiches similaires ou plus pour les fusionner en 1 fiche action">
+                                <input type="checkbox" data-p2-merge="${escapeHtml(p.id)}" ${checkedMerge ? 'checked' : ''} class="w-4 h-4 accent-indigo-900 cursor-pointer">
+                                <span>🔗 Regrouper</span>
+                            </label>
                             <div class="min-w-0 cursor-pointer" data-p2-detail="${escapeHtml(p.id)}">
                                 <div class="flex flex-wrap items-center gap-1.5 mb-1">
                                     <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-indigo-900 text-white">#${idx + 1}</span>
@@ -1342,8 +1456,8 @@ window.CCMVR_APP = (function () {
                                     ${pct !== null ? `${pct} % (${adhNum} / ${nbPresents} présents)` : 'En attente de saisie'}
                                 </span>
                             </div>
-                            <div class="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
-                                <div style="width:${pct !== null ? Math.min(100, pct) : 0}%" class="h-full bg-emerald-500 transition-all duration-300"></div>
+                            <div class="adhesion-bar-track">
+                                <div class="adhesion-bar-fill" style="width:${pct !== null ? Math.min(100, Math.max(0, pct)) : 0}%; height:100%; background-color:#10b981;"></div>
                             </div>
                         </div>
                         <div class="lg:col-span-6 flex flex-wrap items-center justify-end gap-2 text-xs">
@@ -1449,8 +1563,8 @@ window.CCMVR_APP = (function () {
             const itemsHtml = items.length === 0
                 ? '<div class="p-6 rounded-2xl bg-white border border-dashed border-slate-300 text-center text-sm text-slate-600">Aucun axe retenu sur cette thématique pour le moment.</div>'
                 : items.map((p, idx) => {
-                    const enjeux = (p.enjeux_servis && p.enjeux_servis.length) ? p.enjeux_servis.join(', ') : '';
-                    const hasTech = p.decision || p.est_competence || p.coherent_financier || enjeux || p.commentaire;
+                    const commElu = p.commentaire_elu || p.commentaire || '';
+                    const hasTech = p.decision || p.est_competence || p.coherent_financier || p.avis_technicien || p.commentaire_technicien || commElu;
                     const adhPill = (p.pct_adhesion !== null && p.pct_adhesion !== undefined)
                         ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800">${p.pct_adhesion}% adhésion</span>`
                         : '';
@@ -1473,11 +1587,12 @@ window.CCMVR_APP = (function () {
                             ${hasTech ? `
                                 <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
                                     <div><span class="text-slate-500">Compétence EPCI :</span> <strong>${escapeHtml(p.est_competence || '—')}</strong></div>
-                                    <div><span class="text-slate-500">Cohérence fin. :</span> <strong>${escapeHtml(p.coherent_financier || '—')}</strong></div>
-                                    <div><span class="text-slate-500">Décision :</span> <strong class="text-emerald-700">${escapeHtml(p.decision || '—')}</strong></div>
-                                    <div><span class="text-slate-500">Enjeux :</span> <strong>${escapeHtml(enjeux || '—')}</strong></div>
+                                    <div><span class="text-slate-500">Faisabilité fin. :</span> <strong>${escapeHtml(p.coherent_financier || '—')}</strong></div>
+                                    <div><span class="text-slate-500">Avis technicien :</span> <strong>${escapeHtml(p.avis_technicien || '—')}</strong></div>
+                                    <div><span class="text-slate-500">Avis final élu :</span> <strong class="text-emerald-700">${escapeHtml(p.decision || '—')}</strong></div>
                                     ${p.indicateurs_valides ? `<div class="sm:col-span-2 lg:col-span-4"><span class="text-slate-500">Indicateurs validés :</span> <strong>${escapeHtml(p.indicateurs_valides)}</strong></div>` : ''}
-                                    ${p.commentaire ? `<div class="sm:col-span-2 lg:col-span-4 text-slate-700"><span class="text-slate-500">Avis de faisabilité :</span> ${escapeHtml(p.commentaire)}</div>` : ''}
+                                    ${p.commentaire_technicien ? `<div class="sm:col-span-2 lg:col-span-4 text-slate-700"><span class="text-slate-500">Commentaire technicien :</span> ${escapeHtml(p.commentaire_technicien)}</div>` : ''}
+                                    ${commElu ? `<div class="sm:col-span-2 lg:col-span-4 text-slate-700"><span class="text-slate-500">Commentaire élu :</span> ${escapeHtml(commElu)}</div>` : ''}
                                 </div>
                             ` : ''}
                         </div>
@@ -1490,7 +1605,9 @@ window.CCMVR_APP = (function () {
                         📋 Propositions non retenues à l’analyse de faisabilité (${nonRetenues.length}) — voir les motifs
                     </summary>
                     <div class="mt-3 space-y-2.5">
-                        ${nonRetenues.map(nr => `
+                        ${nonRetenues.map(nr => {
+                            const nrCommElu = nr.commentaire_elu || nr.commentaire || '';
+                            return `
                             <div class="p-3.5 rounded-xl bg-white border border-slate-200 text-xs space-y-1.5">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <strong class="text-sm text-slate-900">${escapeHtml(nr.intitule)}</strong>
@@ -1498,11 +1615,14 @@ window.CCMVR_APP = (function () {
                                 </div>
                                 <div class="flex flex-wrap gap-3 text-slate-600">
                                     ${nr.est_competence ? `<span>Compétence EPCI : <strong>${escapeHtml(nr.est_competence)}</strong></span>` : ''}
-                                    ${nr.coherent_financier ? `<span>Cohérence financière : <strong>${escapeHtml(nr.coherent_financier)}</strong></span>` : ''}
+                                    ${nr.coherent_financier ? `<span>Faisabilité financière : <strong>${escapeHtml(nr.coherent_financier)}</strong></span>` : ''}
+                                    ${nr.avis_technicien ? `<span>Avis technicien : <strong>${escapeHtml(nr.avis_technicien)}</strong></span>` : ''}
                                 </div>
-                                ${nr.commentaire ? `<div class="text-slate-700">Motif / avis : ${escapeHtml(nr.commentaire)}</div>` : ''}
+                                ${nr.commentaire_technicien ? `<div class="text-slate-700">Commentaire technicien : ${escapeHtml(nr.commentaire_technicien)}</div>` : ''}
+                                ${nrCommElu ? `<div class="text-slate-700">Commentaire élu : ${escapeHtml(nrCommElu)}</div>` : ''}
                             </div>
-                        `).join('')}
+                        `;
+                        }).join('')}
                     </div>
                 </details>
             ` : '';
@@ -1541,20 +1661,21 @@ window.CCMVR_APP = (function () {
         document.getElementById('detail-indicateurs').textContent = p.indicateurs || 'Non précisé';
 
         const bar = document.getElementById('detail-action-bar');
-        if (context === 'p4_plan' && (p.decision || p.est_competence || p.coherent_financier || p.commentaire || (p.enjeux_servis && p.enjeux_servis.length))) {
-            const enjeux = (p.enjeux_servis && p.enjeux_servis.length) ? p.enjeux_servis.join(', ') : '—';
+        const detailCommElu = p.commentaire_elu || p.commentaire || '';
+        if (context === 'p4_plan' && (p.decision || p.est_competence || p.coherent_financier || p.avis_technicien || p.commentaire_technicien || detailCommElu)) {
             bar.classList.remove('hidden');
             bar.innerHTML = `
                 <div class="w-full space-y-1.5 text-xs">
                     <div class="font-extrabold uppercase tracking-wider text-sky-900">🛠️ Analyse de faisabilité (techniciens &amp; élus)</div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                         <div>Compétence EPCI : <strong>${escapeHtml(p.est_competence || '—')}</strong></div>
-                        <div>Cohérence financière : <strong>${escapeHtml(p.coherent_financier || '—')}</strong></div>
-                        <div>Décision : <strong class="text-emerald-700">${escapeHtml(p.decision || '—')}</strong></div>
-                        <div>Enjeux : <strong>${escapeHtml(enjeux)}</strong></div>
+                        <div>Faisabilité financière : <strong>${escapeHtml(p.coherent_financier || '—')}</strong></div>
+                        <div>Avis technicien : <strong>${escapeHtml(p.avis_technicien || '—')}</strong></div>
+                        <div>Avis final élu : <strong class="text-emerald-700">${escapeHtml(p.decision || '—')}</strong></div>
                     </div>
                     ${p.indicateurs_valides ? `<div>Indicateurs validés : <strong>${escapeHtml(p.indicateurs_valides)}</strong></div>` : ''}
-                    ${p.commentaire ? `<div>Avis : ${escapeHtml(p.commentaire)}</div>` : ''}
+                    ${p.commentaire_technicien ? `<div>Commentaire technicien : ${escapeHtml(p.commentaire_technicien)}</div>` : ''}
+                    ${detailCommElu ? `<div>Commentaire élu : ${escapeHtml(detailCommElu)}</div>` : ''}
                 </div>
             `;
         } else {
@@ -1999,8 +2120,7 @@ window.CCMVR_APP = (function () {
         initQRCode();
         loadPublicPhasesState().then(() => {
             if (state.deepLinkCommissionTheme) {
-                document.getElementById('commission-global-code-input').value = '';
-                goToStep('step-commission-auth');
+                openCommissionAuthForTheme(state.deepLinkCommissionTheme);
             }
         });
 
@@ -2034,9 +2154,23 @@ window.CCMVR_APP = (function () {
         document.getElementById('btn-download-qr-modal').addEventListener('click', downloadQrPng);
 
         document.getElementById('btn-back-to-accueil').addEventListener('click', () => goToStep('step-accueil'));
-        document.getElementById('btn-back-to-accueil-comm').addEventListener('click', () => goToStep('step-accueil'));
+        document.getElementById('btn-back-to-themes-from-auth').addEventListener('click', async () => {
+            if (state.accessMode === 'commission') {
+                await refreshOverview();
+                goToStep('step-themes');
+                renderConstellation();
+            } else {
+                goToStep('step-accueil');
+            }
+        });
+        document.getElementById('btn-back-to-themes-from-session').addEventListener('click', async () => {
+            await refreshOverview();
+            goToStep('step-themes');
+            renderConstellation();
+        });
         document.getElementById('commune-auth-form').addEventListener('submit', submitCommuneAuthForm);
         document.getElementById('commission-auth-form').addEventListener('submit', submitCommissionAuthForm);
+        document.getElementById('commission-session-form').addEventListener('submit', submitCommissionSessionForm);
 
         document.getElementById('btn-change-profile').addEventListener('click', () => {
             state.accessMode = '';
@@ -2071,27 +2205,15 @@ window.CCMVR_APP = (function () {
         document.getElementById('btn-open-add-prop').addEventListener('click', openAddPropositionModal);
 
         // Phase 2 (Commission EPCI)
-        document.getElementById('btn-p2-save-session').addEventListener('click', async () => {
-            const d = document.getElementById('p2-session-date').value;
-            const n = document.getElementById('p2-session-presents').value;
-            if (!d || !n || Number(n) < 1) {
-                showToast('Veuillez renseigner la date de la commission et le nombre de personnes présentes (≥ 1).', 'warning');
-                return;
-            }
-            try {
-                await API.commissionSaveSessionMeta(state.currentTheme, state.commissionGlobalCode, d, Number(n));
-                showToast('Paramètres de séance enregistrés.', 'success');
-                await Promise.all([loadPhase2View(true), refreshOverview()]);
-            } catch (err) {
-                showToast(err.message, 'error');
-            }
+        document.getElementById('btn-p2-edit-session').addEventListener('click', () => {
+            if (state.currentTheme) openCommissionSessionStep(state.currentTheme);
         });
         document.getElementById('btn-p2-lock').addEventListener('click', () => {
             exitAllProjectorFullscreen();
             state.commissionGlobalCode = '';
-            state.accessMode = '';
+            state.pendingCommissionTheme = null;
             state.p2MergeSelection.clear();
-            goToStep('step-accueil');
+            enterCommissionThemesView();
         });
         document.getElementById('btn-p2-fullscreen').addEventListener('click', () => {
             toggleProjectorFullscreen('p2-workspace', 'btn-p2-fullscreen', '🖥️ Plein écran');

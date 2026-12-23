@@ -581,3 +581,66 @@ body.has-projector-fullscreen .step.active {
     @page { size: A4 portrait; margin: 14mm; }
     @page landscape { size: A4 landscape; margin: 10mm; }
 }
+
+/* Correctifs v5.1 : Barre d'adhésion verte & barre flottante de regroupement */
+.h-full {
+    height: 100%;
+}
+
+.adhesion-bar-track {
+    width: 100%;
+    height: 10px;
+    border-radius: 9999px;
+    background-color: #e2e8f0;
+    overflow: hidden;
+}
+
+.adhesion-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #10b981 0%, #059669 100%);
+    border-radius: 9999px;
+    transition: width 0.35s ease;
+}
+
+.merge-bar-floating {
+    position: fixed;
+    bottom: 1.25rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 80;
+    width: min(94vw, 760px);
+    box-shadow: 0 20px 45px -12px rgba(46, 39, 80, 0.45);
+}
+
+.fiche-merge-selected {
+    border-color: #42396B !important;
+    background-color: #eef2ff !important;
+    box-shadow: 0 0 0 2px rgba(66, 57, 107, 0.25);
+}
+
+.merge-toggle-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.7rem;
+    border-radius: 9999px;
+    border: 1.5px solid #cbd5e1;
+    background: #f8fafc;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #475569;
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.18s ease;
+}
+
+.merge-toggle-pill:hover {
+    border-color: #42396B;
+    color: #42396B;
+}
+
+.merge-toggle-pill.selected {
+    background: #42396B;
+    border-color: #42396B;
+    color: #ffffff;
+}

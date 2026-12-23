@@ -8,12 +8,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./css/tailwind.min.css?v=5.0">
+    <link rel="stylesheet" href="./css/tailwind.min.css?v=5.1">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
-    <link rel="stylesheet" href="./css/styles.css?v=5.0">
+    <link rel="stylesheet" href="./css/styles.css?v=5.1">
 </head>
 
 <body class="antialiased selection:bg-amber-200 selection:text-indigo-950">
@@ -161,20 +161,61 @@
                         <span class="text-xs font-extrabold uppercase tracking-widest text-ccmvr_orange">Étape 2 · Commissions EPCI</span>
                         <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">Accès animateurs &amp; directeurs de pôle</h2>
                     </div>
-                    <button type="button" id="btn-back-to-accueil-comm" class="text-sm font-semibold text-slate-500 hover:text-slate-800">← Accueil</button>
+                    <button type="button" id="btn-back-to-themes-from-auth" class="text-sm font-semibold text-slate-500 hover:text-slate-800">← Thématiques</button>
                 </div>
 
                 <div class="p-6 sm:p-8 rounded-3xl bg-white border-2 border-amber-200 shadow-md max-w-lg mx-auto text-center space-y-4">
+                    <div id="comm-auth-theme-badge" class="hidden inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-50 border border-indigo-200 text-xs font-extrabold text-ccmvr_indigo"></div>
                     <div class="w-14 h-14 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center text-2xl mx-auto">🔐</div>
                     <div>
                         <div class="text-xs font-extrabold uppercase tracking-wider text-ccmvr_orange">Mot de passe unique · Étape 2</div>
-                        <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">Déverrouiller les commissions EPCI</h3>
-                        <p class="text-xs text-slate-600 mt-1">Saisissez le mot de passe unique communiqué aux agents administratifs pour accéder aux 12 thématiques, renseigner la date et le nombre de participants, puis mesurer l’adhésion sur chaque fiche.</p>
+                        <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">Déverrouiller cette commission EPCI</h3>
+                        <p class="text-xs text-slate-600 mt-1">Saisissez le mot de passe unique communiqué aux agents administratifs, puis renseignez la date et le nombre de personnes présentes avant d’accéder aux fiches des communes.</p>
                     </div>
                     <form id="commission-auth-form" class="space-y-3 text-left">
                         <input type="password" id="commission-global-code-input" required autocomplete="off" placeholder="Mot de passe unique commissions"
                             class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-ccmvr_indigo focus:outline-none text-center font-extrabold uppercase tracking-wider text-base">
-                        <button type="submit" id="btn-commission-auth-submit" class="btn-ccmvr w-full py-3 rounded-xl font-bold text-sm">Accéder aux commissions →</button>
+                        <button type="submit" id="btn-commission-auth-submit" class="btn-ccmvr w-full py-3 rounded-xl font-bold text-sm">Continuer →</button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- ÉTAPE 2 : PAGE UNIQUE PARAMÈTRES DE SÉANCE (DATE + NB PRÉSENTS) -->
+            <section class="step" id="step-commission-session">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+                    <div class="flex items-center gap-3">
+                        <div id="comm-session-theme-icon" class="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-2xl shrink-0"></div>
+                        <div>
+                            <span class="text-xs font-extrabold uppercase tracking-widest text-ccmvr_orange">Étape 2 · Paramètres de la séance</span>
+                            <h2 id="comm-session-theme-title" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-0.5"></h2>
+                        </div>
+                    </div>
+                    <button type="button" id="btn-back-to-themes-from-session" class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-700 hover:bg-slate-50 self-start sm:self-auto">← Thématiques</button>
+                </div>
+
+                <div class="p-6 sm:p-8 rounded-3xl bg-white border-2 border-indigo-200 shadow-md max-w-lg mx-auto space-y-5">
+                    <div class="flex items-start gap-3">
+                        <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-ccmvr_indigo flex items-center justify-center text-2xl shrink-0">📅</div>
+                        <div>
+                            <h3 class="text-lg font-extrabold text-slate-900">Avant d’accéder aux fiches des communes</h3>
+                            <p class="text-xs text-slate-600 mt-1">Renseignez la date de la commission et le nombre total de personnes présentes. Ces deux informations permettent de calculer automatiquement le taux d’adhésion (%) de chaque fiche.</p>
+                        </div>
+                    </div>
+
+                    <form id="commission-session-form" class="space-y-4">
+                        <div>
+                            <label for="comm-session-date" class="block text-xs font-bold uppercase text-slate-700 mb-1.5">Date de la commission *</label>
+                            <input type="date" id="comm-session-date" required
+                                class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 bg-white focus:border-ccmvr_indigo focus:outline-none text-base font-semibold">
+                        </div>
+                        <div>
+                            <label for="comm-session-presents" class="block text-xs font-bold uppercase text-slate-700 mb-1.5">Nombre de personnes présentes *</label>
+                            <input type="number" id="comm-session-presents" min="1" required placeholder="Ex : 18"
+                                class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 bg-white focus:border-ccmvr_indigo focus:outline-none text-base font-semibold">
+                        </div>
+                        <button type="submit" id="btn-comm-session-continue" class="btn-ccmvr w-full py-3.5 rounded-full font-bold text-sm">
+                            Enregistrer et continuer vers les fiches →
+                        </button>
                     </form>
                 </div>
             </section>
@@ -273,33 +314,23 @@
                             </div>
                         </div>
 
-                        <!-- Métadonnées obligatoires de séance : Date + Nombre de participants -->
-                        <div class="p-4 rounded-2xl bg-indigo-50/80 border-2 border-indigo-200 space-y-3">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <div class="text-xs font-extrabold uppercase tracking-wider text-ccmvr_indigo">Paramètres de la séance (obligatoires pour saisir l’adhésion)</div>
-                                <span id="p2-session-status" class="text-xs font-bold"></span>
-                            </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
-                                <div>
-                                    <label for="p2-session-date" class="block text-xs font-bold text-slate-700 mb-1">Date de la commission *</label>
-                                    <input type="date" id="p2-session-date" class="w-full px-3 py-2 rounded-xl border-2 border-slate-200 bg-white focus:border-ccmvr_indigo focus:outline-none text-sm font-semibold">
-                                </div>
-                                <div>
-                                    <label for="p2-session-presents" class="block text-xs font-bold text-slate-700 mb-1">Nombre de personnes présentes *</label>
-                                    <input type="number" id="p2-session-presents" min="1" placeholder="Ex : 22" class="w-full px-3 py-2 rounded-xl border-2 border-slate-200 bg-white focus:border-ccmvr_indigo focus:outline-none text-sm font-semibold">
-                                </div>
-                                <div>
-                                    <button type="button" id="btn-p2-save-session" class="btn-ccmvr w-full py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm">Enregistrer la séance ✓</button>
-                                </div>
-                            </div>
+                        <!-- Rappel compact de la séance configurée + bouton modifier -->
+                        <div class="p-3.5 rounded-2xl bg-indigo-50/80 border border-indigo-200 flex flex-wrap items-center justify-between gap-3">
+                            <div id="p2-session-summary-bar" class="text-xs sm:text-sm font-bold text-ccmvr_indigo"></div>
+                            <button type="button" id="btn-p2-edit-session" class="px-3.5 py-1.5 rounded-xl bg-white border border-indigo-200 hover:bg-indigo-100 text-xs font-bold text-ccmvr_indigo">
+                                ✏️ Modifier date / présents
+                            </button>
                         </div>
 
-                        <!-- Barre contextuelle de regroupement / fusion -->
-                        <div id="p2-merge-bar" class="hidden p-3.5 rounded-2xl bg-indigo-50 border border-indigo-200 flex flex-wrap items-center justify-between gap-3">
-                            <div class="text-xs sm:text-sm font-bold text-indigo-950"><span id="p2-merge-count">0</span> fiche(s) sélectionnée(s) pour regroupement / fusion</div>
+                        <!-- Barre flottante de regroupement / fusion -->
+                        <div id="p2-merge-bar" class="hidden merge-bar-floating p-3.5 rounded-2xl bg-indigo-950 text-white border-2 border-amber-400 flex flex-wrap items-center justify-between gap-3">
+                            <div class="text-xs sm:text-sm font-bold">
+                                <span id="p2-merge-count" class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 font-extrabold mr-1">0</span>
+                                <span id="p2-merge-hint">fiche(s) sélectionnée(s)</span>
+                            </div>
                             <div class="flex gap-2">
-                                <button type="button" id="btn-p2-clear-merge" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold">Annuler</button>
-                                <button type="button" id="btn-p2-open-merge" class="px-4 py-1.5 rounded-xl bg-ccmvr_indigo text-white text-xs font-extrabold">🔗 Regrouper en 1 fiche action</button>
+                                <button type="button" id="btn-p2-clear-merge" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold">Annuler</button>
+                                <button type="button" id="btn-p2-open-merge" class="px-4 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 text-xs font-extrabold disabled:opacity-50 disabled:cursor-not-allowed">🔗 Regrouper en 1 fiche action</button>
                             </div>
                         </div>
 
@@ -315,7 +346,10 @@
                         <!-- Liste complète classée par adhésion -->
                         <div class="space-y-3">
                             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                                <span class="text-xs font-bold uppercase tracking-wider text-slate-600">Fiches action de la commission (classées par adhésion décroissante)</span>
+                                <div>
+                                    <span class="text-xs font-bold uppercase tracking-wider text-slate-600">Fiches action de la commission (classées par adhésion décroissante)</span>
+                                    <div class="text-xs text-slate-500">Astuce : cochez <strong>🔗 Regrouper</strong> sur 2 fiches similaires ou plus pour les fusionner en une seule fiche action.</div>
+                                </div>
                                 <div class="flex flex-col sm:flex-row gap-2">
                                     <input type="text" id="p2-search-input" placeholder="Rechercher une fiche..." class="px-3 py-2 rounded-xl border border-slate-200 text-base sm:text-xs bg-white">
                                     <select id="p2-filter-invest" class="px-3 py-2 rounded-xl border border-slate-200 text-base sm:text-xs bg-white"></select>
@@ -805,7 +839,7 @@
                                     <span id="adm-tech-phase-badge" class="px-3 py-1 rounded-full text-xs font-extrabold border"></span>
                                     <span id="adm-tech-save-status" class="text-xs font-semibold text-emerald-700"></span>
                                 </div>
-                                <p id="adm-tech-session-info" class="text-xs text-slate-600">Partenariat techniciens &amp; élus : Compétence EPCI, Enjeux, Cohérence financière, Décision, Échéance et repêchage possible (#4, #5, #6…).</p>
+                                <p id="adm-tech-session-info" class="text-xs text-slate-600">Partenariat techniciens &amp; élus : Compétence EPCI, Faisabilité financière, Avis technicien, Avis final élu (décision politique) et repêchage possible (#4, #5, #6…).</p>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <button type="button" id="btn-tech-close-to-p3" class="hidden px-4 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-extrabold shadow-sm">
@@ -845,7 +879,7 @@
                 <!-- 7. Exports -->
                 <div id="adm-panel-exports" class="adm-tab-panel hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     <div class="bg-white p-5 rounded-2xl border border-slate-200 flex flex-col justify-between">
-                        <div><div class="text-2xl mb-2">📋</div><h3 class="font-extrabold text-slate-900 mb-1">Grille d’analyse de faisabilité (.csv)</h3><p class="text-xs text-slate-500 mb-4">Fiches classées avec date de commission, présents, adhésion (%), compétence et décision.</p></div>
+                        <div><div class="text-2xl mb-2">📋</div><h3 class="font-extrabold text-slate-900 mb-1">Grille d’analyse de faisabilité (.csv)</h3><p class="text-xs text-slate-500 mb-4">Fiches classées avec date de commission, présents, adhésion (%), compétence, faisabilité financière, avis technicien et avis final élu.</p></div>
                         <button type="button" id="btn-exp-grille" class="btn-ccmvr py-2.5 rounded-xl font-bold text-xs">Télécharger Grille d’analyse (.csv)</button>
                     </div>
                     <div class="bg-white p-5 rounded-2xl border border-slate-200 flex flex-col justify-between">
@@ -965,12 +999,12 @@
 
     <div id="print-fiche-container" class="hidden"></div>
 
-    <script src="./js/config.js?v=5.0"></script>
-    <script src="./js/map-data.js?v=5.0"></script>
-    <script src="./js/api.js?v=5.0"></script>
-    <script src="./js/map-ui.js?v=5.0"></script>
-    <script src="./js/app.js?v=5.0"></script>
-    <script src="./js/admin.js?v=5.0"></script>
+    <script src="./js/config.js?v=5.1"></script>
+    <script src="./js/map-data.js?v=5.1"></script>
+    <script src="./js/api.js?v=5.1"></script>
+    <script src="./js/map-ui.js?v=5.1"></script>
+    <script src="./js/app.js?v=5.1"></script>
+    <script src="./js/admin.js?v=5.1"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             window.CCMVR_APP.init();

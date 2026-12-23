@@ -59,7 +59,7 @@ window.CCMVR_CONFIG = (function () {
             short: 'Étape 3',
             deadline: 'Jusqu’au 15/05',
             title: 'Analyse de faisabilité',
-            desc: 'Partenariat techniciens & élus (accès réservé à l’Administration) : compétence EPCI, cohérence financière et faisabilité.',
+            desc: 'Partenariat techniciens & élus (accès réservé à l’Administration) : compétence EPCI, faisabilité financière, avis technicien et décision politique finale des élus.',
             badgeClass: 'bg-sky-100 text-sky-900 border-sky-200'
         },
         4: {
@@ -163,7 +163,8 @@ window.CCMVR_CONFIG = (function () {
     ];
 
     const ENJEUX_CCMVR = ['Éthique', 'Ambition', 'Conviction', 'Exigence'];
-    const DECISIONS_COMMISSION = ['Retenue', 'Non retenue'];
+    const AVIS_TECHNICIEN = ['Favorable', 'Favorable sous réserve', 'Défavorable'];
+    const DECISIONS_COMMISSION = ['Retenue', 'Retenue sous réserve', 'Non retenue'];
 
     const PUBLICS_CIBLES = [
         'Tous les habitants',
@@ -288,6 +289,7 @@ window.CCMVR_CONFIG = (function () {
         ACTEURS_OPTIONS,
         ECHEANCES,
         ENJEUX_CCMVR,
+        AVIS_TECHNICIEN,
         DECISIONS_COMMISSION,
         PUBLICS_CIBLES,
         BESOINS_TYPES,

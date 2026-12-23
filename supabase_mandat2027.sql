@@ -5128,3 +5128,699 @@ REVOKE ALL ON FUNCTION public.mandat2027_admin_reset_all_data(text) FROM PUBLIC,
 GRANT EXECUTE ON FUNCTION public.mandat2027_admin_reset_all_data(text) TO authenticated;
 REVOKE ALL ON FUNCTION public.mandat2027_admin_seed_test_data() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.mandat2027_admin_seed_test_data() TO authenticated;
+
+-- ============================================================================
+-- 7. Évolutions v5.1 : pgcrypto (extensions), parcours Étape 2,
+--    partenariat techniciens / élus (Étape 3) et jeu de test réaliste
+-- ============================================================================
+
+ALTER TABLE public.mandat2027_arbitrages_commission
+    ADD COLUMN IF NOT EXISTS avis_technicien text NOT NULL DEFAULT '';
+ALTER TABLE public.mandat2027_arbitrages_commission
+    ADD COLUMN IF NOT EXISTS commentaire_technicien text NOT NULL DEFAULT '';
+ALTER TABLE public.mandat2027_arbitrages_commission
+    ADD COLUMN IF NOT EXISTS commentaire_elu text NOT NULL DEFAULT '';
+
+CREATE OR REPLACE FUNCTION public.mandat2027_admin_rotate_all_codes()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+    v_email text := lower(coalesce((select auth.jwt()) ->> 'email', ''));
+    v_commune_count integer := 0;
+    v_new_comm_code text;
+BEGIN
+    IF v_email NOT IN ('admin2@ccmvr.fr', 'admin@ccmvr.fr') THEN
+        RAISE EXCEPTION 'Accès administrateur requis.';
+    END IF;
+
+    UPDATE public.mandat2027_commune_codes
+    SET code_acces = 'COM-' || upper(substr(encode(extensions.gen_random_bytes(4), 'hex'), 1, 6)),
+        updated_at = now()
+    WHERE true;
+    GET DIAGNOSTICS v_commune_count = ROW_COUNT;
+
+    v_new_comm_code := 'EPCI-' || upper(substr(encode(extensions.gen_random_bytes(4), 'hex'), 1, 6));
+    UPDATE public.mandat2027_config
+    SET commission_access_code = v_new_comm_code,
+        updated_at = now()
+    WHERE id = 'global';
+
+    RETURN jsonb_build_object(
+        'commune_codes_rotated', v_commune_count,
+        'commission_access_code', v_new_comm_code
+    );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.mandat2027_get_commission_themes_public()
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_phases jsonb;
+    v_overview jsonb;
+    v_themes text[] := ARRAY[
+        'eau_assainissement', 'environnement_energie', 'enfance_jeunesse_solidarite',
+        'sport_culture', 'mobilite', 'economie', 'tourisme', 'gemapi',
+        'batiment_travaux', 'dechets', 'cooperation_mutualisation', 'logement_pvd'
+    ];
+BEGIN
+    v_phases := public.mandat2027_get_phases_state();
+
+    SELECT COALESCE(jsonb_agg(row_to_json(t)), '[]'::jsonb)
+    INTO v_overview
+    FROM (
+        SELECT
+            th AS thematique,
+            public.mandat2027_resolve_phase(th) AS phase,
+            (
+                SELECT COUNT(*)::bigint
+                FROM public.mandat2027_propositions p
+                WHERE p.thematique = th AND p.statut = 'active'
+                  AND (
+                      EXISTS (SELECT 1 FROM public.mandat2027_paniers_communes b WHERE b.proposition_id = p.id)
+                      OR p.origine_phase IN (1, 2, 3)
+                  )
+            ) AS fiches_count,
+            (
+                SELECT COUNT(*)::bigint
+                FROM public.mandat2027_arbitrages_commission a
+                JOIN public.mandat2027_propositions p ON p.id = a.proposition_id
+                WHERE a.thematique = th AND a.retenue_top3 = true AND p.statut = 'active'
+            ) AS top3_count,
+            EXISTS (
+                SELECT 1
+                FROM public.mandat2027_commission_sessions cs
+                WHERE cs.thematique = th
+                  AND cs.date_commission IS NOT NULL
+                  AND COALESCE(cs.nb_presents, 0) >= 1
+            ) AS session_configured
+        FROM unnest(v_themes) AS th
+    ) t;
+
+    RETURN jsonb_build_object(
+        'phases', v_phases,
+        'overview', v_overview
+    );
+END;
+$$;
+GRANT EXECUTE ON FUNCTION public.mandat2027_get_commission_themes_public() TO anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.mandat2027_get_commission_public_top3(p_thematique text)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_theme text := trim(coalesce(p_thematique, ''));
+    v_phase integer;
+    v_date date;
+    v_presents integer;
+    v_items jsonb;
+    v_non_retenues jsonb := '[]'::jsonb;
+BEGIN
+    v_phase := public.mandat2027_resolve_phase(v_theme);
+    IF v_phase <> 4 THEN
+        RAISE EXCEPTION 'La consultation publique du Plan de mandat n''est ouverte qu''à l''Étape 4 (à partir du 15/05).';
+    END IF;
+
+    SELECT cs.date_commission, cs.nb_presents
+    INTO v_date, v_presents
+    FROM public.mandat2027_commission_sessions cs
+    WHERE cs.thematique = v_theme;
+
+    SELECT COALESCE(jsonb_agg(row_to_json(t)), '[]'::jsonb)
+    INTO v_items
+    FROM (
+        SELECT
+            p.id,
+            p.thematique,
+            p.intitule,
+            p.description,
+            p.besoin_publics,
+            p.portee_communes,
+            p.communes_concernees,
+            p.cout_investissement,
+            p.cout_fonctionnement,
+            p.financements,
+            p.acteurs_associer,
+            p.acteurs_autres,
+            p.echeance,
+            p.indicateurs,
+            COALESCE((
+                SELECT COUNT(DISTINCT b.commune)::bigint
+                FROM public.mandat2027_paniers_communes b
+                WHERE b.proposition_id = p.id
+            ), 0) AS communes_count,
+            COALESCE((
+                SELECT array_agg(DISTINCT b.commune ORDER BY b.commune ASC)
+                FROM public.mandat2027_paniers_communes b
+                WHERE b.proposition_id = p.id
+            ), '{}'::text[]) AS communes_list,
+            a.rang_commission,
+            a.nb_adhesions,
+            v_presents AS nb_presents,
+            CASE
+                WHEN COALESCE(v_presents, 0) > 0 AND a.nb_adhesions IS NOT NULL
+                THEN ROUND((a.nb_adhesions::numeric / v_presents::numeric) * 100)::integer
+                ELSE NULL
+            END AS pct_adhesion,
+            COALESCE(a.est_competence, '') AS est_competence,
+            COALESCE(a.enjeux_servis, '{}'::text[]) AS enjeux_servis,
+            COALESCE(a.coherent_financier, '') AS coherent_financier,
+            COALESCE(a.avis_technicien, '') AS avis_technicien,
+            COALESCE(a.commentaire_technicien, '') AS commentaire_technicien,
+            COALESCE(a.decision, '') AS decision,
+            COALESCE(a.commentaire_elu, '') AS commentaire_elu,
+            COALESCE(a.indicateurs_valides, '') AS indicateurs_valides,
+            COALESCE(a.commentaire, '') AS commentaire
+        FROM public.mandat2027_propositions p
+        JOIN public.mandat2027_arbitrages_commission a ON a.proposition_id = p.id
+        WHERE p.thematique = v_theme
+          AND p.statut = 'active'
+          AND a.retenue_top3 = true
+        ORDER BY COALESCE(a.rang_commission, 99) ASC, p.created_at ASC
+    ) t;
+
+    SELECT COALESCE(jsonb_agg(row_to_json(nr)), '[]'::jsonb)
+    INTO v_non_retenues
+    FROM (
+        SELECT
+            p.id,
+            p.intitule,
+            p.description,
+            p.cout_investissement,
+            p.echeance,
+            a.nb_adhesions,
+            CASE
+                WHEN COALESCE(v_presents, 0) > 0 AND a.nb_adhesions IS NOT NULL
+                THEN ROUND((a.nb_adhesions::numeric / v_presents::numeric) * 100)::integer
+                ELSE NULL
+            END AS pct_adhesion,
+            COALESCE(a.est_competence, '') AS est_competence,
+            COALESCE(a.coherent_financier, '') AS coherent_financier,
+            COALESCE(a.avis_technicien, '') AS avis_technicien,
+            COALESCE(a.commentaire_technicien, '') AS commentaire_technicien,
+            COALESCE(a.decision, '') AS decision,
+            COALESCE(a.commentaire_elu, '') AS commentaire_elu,
+            COALESCE(a.commentaire, '') AS commentaire
+        FROM public.mandat2027_propositions p
+        JOIN public.mandat2027_arbitrages_commission a ON a.proposition_id = p.id
+        WHERE p.thematique = v_theme
+          AND p.statut = 'active'
+          AND COALESCE(a.retenue_top3, false) = false
+          AND (
+              COALESCE(a.decision, '') <> ''
+              OR COALESCE(a.avis_technicien, '') <> ''
+              OR COALESCE(a.commentaire_technicien, '') <> ''
+              OR COALESCE(a.commentaire_elu, '') <> ''
+              OR COALESCE(a.commentaire, '') <> ''
+              OR COALESCE(a.est_competence, '') <> ''
+              OR COALESCE(a.coherent_financier, '') <> ''
+          )
+        ORDER BY COALESCE(a.nb_adhesions, 0) DESC, a.updated_at DESC
+    ) nr;
+
+    RETURN jsonb_build_object(
+        'phase', v_phase,
+        'thematique', v_theme,
+        'date_commission', v_date,
+        'nb_presents', v_presents,
+        'items', v_items,
+        'non_retenues', v_non_retenues
+    );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.mandat2027_get_plan_mandat_definitif()
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_phases jsonb;
+    v_items jsonb;
+BEGIN
+    v_phases := public.mandat2027_get_phases_state();
+
+    SELECT COALESCE(jsonb_agg(row_to_json(t)), '[]'::jsonb)
+    INTO v_items
+    FROM (
+        SELECT
+            p.id,
+            p.thematique,
+            p.intitule,
+            p.description,
+            p.besoin_publics,
+            p.portee_communes,
+            p.communes_concernees,
+            p.cout_investissement,
+            p.cout_fonctionnement,
+            p.financements,
+            p.acteurs_associer,
+            p.acteurs_autres,
+            p.echeance,
+            p.indicateurs,
+            COALESCE((
+                SELECT COUNT(DISTINCT b.commune)::bigint
+                FROM public.mandat2027_paniers_communes b
+                WHERE b.proposition_id = p.id
+            ), 0) AS communes_count,
+            a.rang_commission,
+            a.nb_adhesions,
+            cs.nb_presents,
+            CASE
+                WHEN COALESCE(cs.nb_presents, 0) > 0 AND a.nb_adhesions IS NOT NULL
+                THEN ROUND((a.nb_adhesions::numeric / cs.nb_presents::numeric) * 100)::integer
+                ELSE NULL
+            END AS pct_adhesion,
+            COALESCE(a.est_competence, '') AS est_competence,
+            COALESCE(a.enjeux_servis, '{}'::text[]) AS enjeux_servis,
+            COALESCE(a.coherent_financier, '') AS coherent_financier,
+            COALESCE(a.avis_technicien, '') AS avis_technicien,
+            COALESCE(a.commentaire_technicien, '') AS commentaire_technicien,
+            COALESCE(a.decision, '') AS decision,
+            COALESCE(a.commentaire_elu, '') AS commentaire_elu,
+            COALESCE(a.indicateurs_valides, '') AS indicateurs_valides,
+            COALESCE(a.commentaire, '') AS commentaire
+        FROM public.mandat2027_propositions p
+        JOIN public.mandat2027_arbitrages_commission a ON a.proposition_id = p.id
+        LEFT JOIN public.mandat2027_commission_sessions cs ON cs.thematique = p.thematique
+        WHERE p.statut = 'active'
+          AND a.retenue_top3 = true
+          AND public.mandat2027_resolve_phase(p.thematique) = 4
+        ORDER BY p.thematique ASC, COALESCE(a.rang_commission, 99) ASC, p.created_at ASC
+    ) t;
+
+    RETURN jsonb_build_object(
+        'phases_state', v_phases,
+        'items', v_items
+    );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.mandat2027_admin_clear_test_data()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_email text := lower(coalesce((select auth.jwt()) ->> 'email', ''));
+    v_del_props integer := 0;
+    v_themes text[] := ARRAY[
+        'eau_assainissement', 'environnement_energie', 'enfance_jeunesse_solidarite',
+        'sport_culture', 'mobilite', 'economie', 'tourisme', 'gemapi',
+        'batiment_travaux', 'dechets', 'cooperation_mutualisation', 'logement_pvd'
+    ];
+    v_th text;
+BEGIN
+    IF v_email <> 'admin@ccmvr.fr' THEN
+        RAISE EXCEPTION 'Action réservée exclusivement à admin@ccmvr.fr.';
+    END IF;
+
+    DELETE FROM public.mandat2027_arbitrages_commission
+    WHERE is_test = true OR proposition_id IN (SELECT id FROM public.mandat2027_propositions WHERE is_test = true);
+
+    DELETE FROM public.mandat2027_commission_sessions WHERE is_test = true;
+
+    DELETE FROM public.mandat2027_paniers_communes
+    WHERE is_test = true OR proposition_id IN (SELECT id FROM public.mandat2027_propositions WHERE is_test = true);
+
+    DELETE FROM public.mandat2027_propositions WHERE is_test = true;
+    GET DIAGNOSTICS v_del_props = ROW_COUNT;
+
+    FOREACH v_th IN ARRAY v_themes LOOP
+        PERFORM public.mandat2027_commission_recompute_top3(v_th);
+    END LOOP;
+
+    RETURN jsonb_build_object('deleted_propositions', v_del_props);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.mandat2027_admin_seed_test_data()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_email text := lower(coalesce((select auth.jwt()) ->> 'email', ''));
+    v_communes text[] := ARRAY[
+        'Bas-en-Basset', 'Beauzac', 'Boisset', 'La Chapelle-d''Aurec',
+        'Les Villettes', 'Malvalette', 'Monistrol-sur-Loire', 'Saint-André-de-Chalencon',
+        'Saint-Pal-de-Chalencon', 'Saint-Pal-de-Mons', 'Sainte-Sigolène',
+        'Solignac-sous-Roche', 'Tiranges', 'Valprivas'
+    ];
+    v_themes text[] := ARRAY[
+        'eau_assainissement', 'environnement_energie', 'enfance_jeunesse_solidarite',
+        'sport_culture', 'mobilite', 'economie', 'tourisme', 'gemapi',
+        'batiment_travaux', 'dechets', 'cooperation_mutualisation', 'logement_pvd'
+    ];
+    v_invests text[] := ARRAY['< 50 k€', '50 à 200 k€', '> 200 k€', 'Je ne sais pas'];
+    v_foncts text[] := ARRAY['Aucun', '< 10 k€', '10 à 50 k€', '> 50 k€'];
+    v_echs text[] := ARRAY['2026-2028', '2029-2030', '2031-2032'];
+    v_publics text[] := ARRAY[
+        'Tous les habitants', 'Familles / Enfance / Jeunesse', 'Seniors / Publics fragiles',
+        'Communes / Services publics', 'Entreprises / Commerces / Agriculture',
+        'Associations / Sport & Culture', 'Visiteurs / Touristes'
+    ];
+    v_besoins text[] := ARRAY[
+        'Créer un nouvel équipement ou service', 'Rénover / moderniser / sécuriser l''existant',
+        'Mutualiser des moyens entre communes', 'Transition écologique / énergie / eau',
+        'Attractivité économique / emploi / tourisme', 'Mobilité / déplacements / accessibilité',
+        'Lien social / solidarité / culture / sport'
+    ];
+    v_ideas text[];
+    v_c text;
+    v_th text;
+    v_ci integer;
+    v_ti integer;
+    v_nb_fiches integer;
+    v_k integer;
+    v_used_rangs integer[];
+    v_free_rangs integer[];
+    v_r integer;
+    v_rang_to_use integer;
+    v_idea_idx integer;
+    v_titre text;
+    v_desc text;
+    v_prop_id uuid;
+    v_props_created integer := 0;
+    v_arbs_created integer := 0;
+    v_presents integer;
+    v_adh integer;
+    v_rank integer;
+    v_is_major boolean;
+    v_is_medium boolean;
+    v_pattern integer;
+    v_pct_targets integer[] := ARRAY[89, 78, 67, 56, 44, 33, 22, 17];
+BEGIN
+    IF v_email <> 'admin@ccmvr.fr' THEN
+        RAISE EXCEPTION 'Action réservée exclusivement à admin@ccmvr.fr.';
+    END IF;
+
+    PERFORM public.mandat2027_admin_clear_test_data();
+
+    FOR v_ci IN 1..array_length(v_communes, 1) LOOP
+        v_c := v_communes[v_ci];
+        v_is_major := v_c IN ('Monistrol-sur-Loire', 'Sainte-Sigolène', 'Bas-en-Basset', 'Beauzac', 'Saint-Pal-de-Mons');
+        v_is_medium := v_c IN ('Les Villettes', 'La Chapelle-d''Aurec', 'Saint-Pal-de-Chalencon');
+
+        FOR v_ti IN 1..array_length(v_themes, 1) LOOP
+            v_th := v_themes[v_ti];
+
+            v_ideas := CASE v_th
+                WHEN 'eau_assainissement' THEN ARRAY[
+                    'Interconnexion sécurisée des réseaux d''eau potable',
+                    'Réhabilitation des conduites fuyardes en zone rurale',
+                    'Récupération des eaux pluviales sur bâtiments publics',
+                    'Modernisation des stations d''épuration communales',
+                    'Protection renforcée des périmètres de captage',
+                    'Télégestion et détection rapide des fuites réseau',
+                    'Aide à la mise aux normes de l''assainissement non collectif'
+                ]
+                WHEN 'environnement_energie' THEN ARRAY[
+                    'Equipement photovoltaïque des toitures publiques',
+                    'Rénovation énergétique globale des écoles et mairies',
+                    'Développement de réseaux de chaleur bois-énergie locaux',
+                    'Passage intégral en LED et extinction nocturne raisonnée',
+                    'Atlas intercommunal de la biodiversité et trames vertes',
+                    'Désimperméabilisation et végétalisation des cours d''école',
+                    'Guichet unique de rénovation énergétique pour les habitants'
+                ]
+                WHEN 'enfance_jeunesse_solidarite' THEN ARRAY[
+                    'Extension des capacités périscolaires et accueils de loisirs',
+                    'Création de places en micro-crèche et relais petite enfance',
+                    'Navette jeunesse et pass activités intercommunales',
+                    'Permanences France Services itinérantes dans les bourgs',
+                    'Habitat inclusif et maintien à domicile des seniors',
+                    'Accompagnement numérique et accès aux droits des jeunes',
+                    'Création d''aires de jeux inclusives dans les villages'
+                ]
+                WHEN 'sport_culture' THEN ARRAY[
+                    'Pass sport et culture pour les jeunes de la CCMVR',
+                    'Mise en réseau informatique des médiathèques du territoire',
+                    'Rénovation thermique et sol des gymnases intercommunaux',
+                    'Saison culturelle itinérante dans les communes rurales',
+                    'Création de pumptracks et city-stades de proximité',
+                    'Soutien à l''école de musique intercommunale et harmonies',
+                    'Valorisation culturelle du patrimoine castral et estival'
+                ]
+                WHEN 'mobilite' THEN ARRAY[
+                    'Voie verte intercommunale le long de la Loire',
+                    'Transport à la demande rural vers les pôles de services',
+                    'Liaisons douces sécurisées entre bourgs et collèges',
+                    'Aménagement d''aires de covoiturage près de la RN88',
+                    'Déploiement de bornes de recharge rapide pour véhicules',
+                    'Service intercommunal de location de vélos électriques',
+                    'Pôle d''échanges multimodal autour des gares du territoire'
+                ]
+                WHEN 'economie' THEN ARRAY[
+                    'Extension et requalification des zones d''activités artisanales',
+                    'Création d''une pépinière d''entreprises et espace coworking',
+                    'Soutien aux commerces multiservices et circuits courts',
+                    'Préservation du foncier agricole et installation jeunes',
+                    'Résorption des dernières zones blanches fibre et 4G',
+                    'Forum annuel de l''emploi industriel et de la plasturgie',
+                    'Ateliers-relais communaux sur friches artisanales'
+                ]
+                WHEN 'tourisme' THEN ARRAY[
+                    'Valorisation de la Via Fluvia et boucles vélo familiales',
+                    'Aménagement des belvédères des Gorges de la Loire',
+                    'Signalétique harmonisée des sentiers de randonnée pédestre',
+                    'Création d''aires de camping-cars éco-responsables',
+                    'Soutien aux hébergements insolites et gîtes de groupe',
+                    'Application mobile patrimoine et producteurs locaux',
+                    'Développement d''une base nautique durable sur la Loire'
+                ]
+                WHEN 'gemapi' THEN ARRAY[
+                    'Restauration des berges et zones d''expansion des crues',
+                    'Entretien préventif des cours d''eau et gestion des embâcles',
+                    'Préservation et réouverture des zones humides têtes de bassin',
+                    'Système local d''alerte crue sur les affluents rapides',
+                    'Rétablissement de la continuité écologique des seuils',
+                    'Sensibilisation des riverains au risque inondation',
+                    'Requalification écologique des plans d''eau communaux'
+                ]
+                WHEN 'batiment_travaux' THEN ARRAY[
+                    'Groupement de commande voirie et enrobés entre communes',
+                    'Mise en accessibilité PMR des équipements publics ruraux',
+                    'Audit thermique et schéma directeur du patrimoine bâti',
+                    'Création d''un atelier technique intercommunal mutualisé',
+                    'Recours aux matériaux biosourcés et bois local en chantier',
+                    'Modernisation des réserves et points d''eau incendie DECI',
+                    'Création d''îlots de fraîcheur dans les salles polyvalentes'
+                ]
+                WHEN 'dechets' THEN ARRAY[
+                    'Déploiement de composteurs partagés dans les centres-bourgs',
+                    'Modernisation et adaptation des horaires de déchèteries',
+                    'Création d''une recyclerie-ressourcerie intercommunale',
+                    'Plan de lutte et vidéoprotection contre les dépôts sauvages',
+                    'Installation de points d''apport volontaire enterrés',
+                    'Étude de tarification incitative équitable pour les usagers',
+                    'Valorisation des biodéchets des cantines scolaires'
+                ]
+                WHEN 'cooperation_mutualisation' THEN ARRAY[
+                    'Service commun d''instruction urbanisme et marchés publics',
+                    'Groupement d''achats énergie, assurances et fournitures',
+                    'Partage d''engins de voirie et matériel technique communal',
+                    'Mutualisation d''un conseiller numérique et cybersécurité',
+                    'Pool de secrétariat de mairie volant pour remplacements',
+                    'Cellule mutualisée d''ingénierie et recherche de subventions',
+                    'Convention de police pluri-communale sur le secteur'
+                ]
+                ELSE ARRAY[
+                    'OPAH-RU et lutte contre la vacance des logements en bourg',
+                    'Réhabilitation de bâtis anciens en locatif social abordable',
+                    'Requalification des façades et espaces publics Petites Villes',
+                    'Création de logements adaptés seniors près des commerces',
+                    'Aide à la rénovation des devantures commerciales',
+                    'Bourse foncière pour mobilisation des friches d''habitat',
+                    'Offre de logements passerelles pour jeunes actifs et apprentis'
+                ]
+            END;
+
+            -- Distribution asymétrique (0 à 3 fiches) selon le profil de la commune
+            v_pattern := (v_ci * 7 + v_ti * 3) % 10;
+            IF v_is_major THEN
+                v_nb_fiches := CASE
+                    WHEN v_pattern IN (0, 1) THEN 3
+                    WHEN v_pattern IN (2, 3, 4, 5) THEN 2
+                    WHEN v_pattern IN (6, 7, 8) THEN 1
+                    ELSE 0
+                END;
+            ELSIF v_is_medium THEN
+                v_nb_fiches := CASE
+                    WHEN v_pattern IN (0) THEN 3
+                    WHEN v_pattern IN (1, 2, 3) THEN 2
+                    WHEN v_pattern IN (4, 5, 6, 7) THEN 1
+                    ELSE 0
+                END;
+            ELSE
+                v_nb_fiches := CASE
+                    WHEN v_pattern IN (0) THEN 3
+                    WHEN v_pattern IN (1, 2) THEN 2
+                    WHEN v_pattern IN (3, 4, 5, 6) THEN 1
+                    ELSE 0
+                END;
+            END IF;
+
+            SELECT COALESCE(array_agg(b.rang), '{}') INTO v_used_rangs
+            FROM public.mandat2027_paniers_communes b
+            WHERE b.commune = v_c AND b.thematique = v_th;
+
+            v_free_rangs := '{}';
+            FOR v_r IN 1..3 LOOP
+                IF NOT (v_r = ANY(v_used_rangs)) THEN
+                    v_free_rangs := array_append(v_free_rangs, v_r);
+                END IF;
+            END LOOP;
+
+            v_nb_fiches := LEAST(v_nb_fiches, COALESCE(array_length(v_free_rangs, 1), 0));
+
+            FOR v_k IN 1..v_nb_fiches LOOP
+                v_rang_to_use := v_free_rangs[v_k];
+                -- Fiche 1 pioche souvent dans les 3 idées convergentes (communes), fiches 2-3 dans les idées spécifiques
+                IF v_k = 1 THEN
+                    v_idea_idx := ((v_ci + v_ti) % 3) + 1;
+                ELSE
+                    v_idea_idx := 4 + ((v_ci * 3 + v_ti + v_k) % 4);
+                END IF;
+
+                v_titre := v_ideas[v_idea_idx];
+                IF v_idea_idx >= 4 THEN
+                    v_titre := left(v_titre || ' (' || v_c || ')', 80);
+                END IF;
+
+                v_desc := 'Projet proposé par ' || v_c || ' : ' || lower(v_ideas[v_idea_idx]) ||
+                    '. Mise en œuvre coordonnée à l''échelle adaptée pour répondre aux besoins identifiés sur le mandat 2026-2032.';
+
+                INSERT INTO public.mandat2027_propositions (
+                    commune, thematique, elu_id, auteur_nom, intitule, description,
+                    besoin_publics, portee_communes, communes_concernees,
+                    cout_investissement, cout_fonctionnement, financements,
+                    acteurs_associer, acteurs_autres, echeance, indicateurs,
+                    statut, origine_phase, is_test
+                )
+                VALUES (
+                    v_c, v_th, NULL,
+                    CASE WHEN v_k = 1 THEN 'Bureau municipal (test)' ELSE 'Commission communale (test)' END,
+                    left(v_titre, 80),
+                    v_desc,
+                    'Public : ' || v_publics[((v_ci + v_k) % array_length(v_publics, 1)) + 1] || ' | Besoin : ' || v_besoins[((v_ti + v_k) % array_length(v_besoins, 1)) + 1],
+                    CASE WHEN v_idea_idx <= 2 THEN 'toutes_communes' WHEN v_idea_idx = 3 THEN 'plusieurs_communes' ELSE 'notre_commune' END,
+                    ARRAY[v_c],
+                    v_invests[((v_ci + v_ti + v_k) % 4) + 1],
+                    v_foncts[((v_ci + v_k) % 4) + 1],
+                    'DETR (État), Département 43, Région AuRA',
+                    ARRAY['Communes', 'Habitants'],
+                    '',
+                    v_echs[((v_ci + v_ti + v_k) % 3) + 1],
+                    'Nombre de bénéficiaires et réalisations effectives',
+                    'active', 1, true
+                )
+                RETURNING id INTO v_prop_id;
+
+                INSERT INTO public.mandat2027_paniers_communes (
+                    commune, thematique, proposition_id, rang, valide_par, updated_at, is_test
+                )
+                VALUES (v_c, v_th, v_prop_id, v_rang_to_use, 'Instance municipale (test)', now(), true);
+
+                v_props_created := v_props_created + 1;
+            END LOOP;
+        END LOOP;
+    END LOOP;
+
+    -- Pré-remplissage des séances et adhésions pour 10 thèmes (tourisme & dechets laissés vierges pour tester l'Étape 2 à froid)
+    FOR v_ti IN 1..array_length(v_themes, 1) LOOP
+        v_th := v_themes[v_ti];
+        IF v_th IN ('tourisme', 'dechets') THEN
+            CONTINUE;
+        END IF;
+
+        v_presents := 16 + (v_ti % 8);
+
+        INSERT INTO public.mandat2027_commission_sessions (thematique, date_commission, nb_presents, updated_at, is_test)
+        VALUES (v_th, CURRENT_DATE - (12 - v_ti), v_presents, now(), true)
+        ON CONFLICT (thematique) DO NOTHING;
+
+        SELECT COALESCE(cs.nb_presents, v_presents) INTO v_presents
+        FROM public.mandat2027_commission_sessions cs
+        WHERE cs.thematique = v_th;
+
+        v_rank := 0;
+        FOR v_prop_id IN
+            SELECT p.id
+            FROM public.mandat2027_propositions p
+            WHERE p.thematique = v_th AND p.is_test = true AND p.statut = 'active'
+            ORDER BY p.created_at ASC
+        LOOP
+            v_rank := v_rank + 1;
+            IF v_rank <= array_length(v_pct_targets, 1) THEN
+                v_adh := GREATEST(1, LEAST(v_presents, ROUND((v_presents::numeric * v_pct_targets[v_rank]::numeric) / 100.0)::integer));
+            ELSE
+                v_adh := GREATEST(0, (v_rank + v_ti) % LEAST(4, v_presents));
+            END IF;
+
+            INSERT INTO public.mandat2027_arbitrages_commission (
+                proposition_id, thematique, nb_adhesions,
+                est_competence, coherent_financier,
+                avis_technicien, commentaire_technicien,
+                decision, commentaire_elu,
+                indicateurs_valides, commentaire, updated_at, is_test
+            )
+            VALUES (
+                v_prop_id, v_th, v_adh,
+                CASE WHEN v_rank <= 4 THEN 'Oui' WHEN v_rank = 5 THEN 'À vérifier' ELSE '' END,
+                CASE WHEN v_rank IN (1, 2) THEN 'Oui' WHEN v_rank = 3 THEN 'À redimensionner' WHEN v_rank = 4 THEN 'Non' ELSE '' END,
+                CASE
+                    WHEN v_rank IN (1, 2) THEN 'Favorable'
+                    WHEN v_rank = 3 THEN 'Favorable sous réserve'
+                    WHEN v_rank = 4 THEN 'Défavorable'
+                    ELSE ''
+                END,
+                CASE
+                    WHEN v_rank IN (1, 2) THEN 'Faisable techniquement dans les enveloppes PPI estimées avec les services CCMVR.'
+                    WHEN v_rank = 3 THEN 'Coût de fonctionnement à lisser sur plusieurs exercices ; phasage recommandé.'
+                    WHEN v_rank = 4 THEN 'Hors capacité financière actuelle sans cofinancement externe majeur.'
+                    ELSE ''
+                END,
+                CASE
+                    WHEN v_rank IN (1, 2) THEN 'Retenue'
+                    WHEN v_rank = 3 THEN 'Retenue'
+                    WHEN v_rank = 4 THEN 'Non retenue'
+                    ELSE ''
+                END,
+                CASE
+                    WHEN v_rank IN (1, 2) THEN 'Priorité politique confirmée par les élus pour le mandat 2026-2032.'
+                    WHEN v_rank = 3 THEN 'Action maintenue par choix politique malgré la réserve technique, avec phasage budgétaire.'
+                    WHEN v_rank = 4 THEN 'Action reportée hors plan de mandat au vu de l''analyse financière.'
+                    ELSE ''
+                END,
+                CASE WHEN v_rank <= 3 THEN 'Indicateur de suivi validé en partenariat techniciens/élus' ELSE '' END,
+                CASE WHEN v_rank <= 3 THEN 'Validation conjointe techniciens / élus.' ELSE '' END,
+                now(), true
+            );
+            v_arbs_created := v_arbs_created + 1;
+        END LOOP;
+
+        PERFORM public.mandat2027_commission_recompute_top3(v_th);
+    END LOOP;
+
+    RETURN jsonb_build_object(
+        'propositions_created', v_props_created,
+        'arbitrages_created', v_arbs_created
+    );
+END;
+$$;

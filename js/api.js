@@ -17,7 +17,7 @@ window.CCMVR_API = (function () {
         if (!err) return new Error('Erreur inconnue.');
         const msg = err.message || err.error_description || String(err);
         const code = err.code || '';
-        if (code === 'PGRST202' || code === '42P01' || code === '42883' || /Could not find the function|relation .* does not exist/i.test(msg)) {
+        if (code === 'PGRST202' || code === '42P01' || /Could not find the function|relation .* does not exist/i.test(msg) || (code === '42883' && /mandat2027_/i.test(msg))) {
             return new Error("La base de données n'est pas encore à jour : exécutez le script supabase_mandat2027.sql dans Supabase SQL Editor.");
         }
         return new Error(msg);
@@ -119,6 +119,10 @@ window.CCMVR_API = (function () {
         return await callRpc('mandat2027_get_commission_overview', {
             p_code: code || ''
         });
+    }
+
+    async function getCommissionThemesPublic() {
+        return await callRpc('mandat2027_get_commission_themes_public');
     }
 
     async function getCommissionSessionV2(thematique, code) {
@@ -354,6 +358,7 @@ window.CCMVR_API = (function () {
         communeUpdateFiche,
         communeDeleteFiche,
         getCommissionOverview,
+        getCommissionThemesPublic,
         getCommissionSessionV2,
         commissionSaveSessionMeta,
         commissionSetAdhesion,
