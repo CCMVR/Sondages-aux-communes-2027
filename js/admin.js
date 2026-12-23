@@ -937,7 +937,16 @@ window.CCMVR_ADMIN = (function () {
             return;
         }
 
-        listEl.innerHTML = items.map((p, idx) => {
+        const sortedPos = items.filter(x => Number(x.nbAdhesions || 0) > 0);
+        const hasTie = sortedPos.length > 3 && Number(sortedPos[2].nbAdhesions || 0) === Number(sortedPos[3].nbAdhesions || 0);
+        const tieResolved = Boolean(sess && sess.top3_tie_resolved);
+        const tieAlertHtml = (hasTie && !tieResolved)
+            ? `<div class="tie-alert-box p-4 rounded-2xl text-xs sm:text-sm text-rose-950 font-semibold">
+                   🚨 <strong>Égalité détectée sur le Top 3 :</strong> plusieurs fiches ont obtenu le même nombre d’adhésions (${sortedPos[2].nbAdhesions}). Rendez-vous sur l’interface Commission Étape 2 pour départager les ex-æquo et choisir un vrai Top 3 distinct.
+               </div>`
+            : '';
+
+        listEl.innerHTML = tieAlertHtml + items.map((p, idx) => {
             const arb = p.arbitrage || {};
             const adhNum = p.nbAdhesions ?? 0;
             const pct = p.pctAdhesion;
@@ -1155,6 +1164,20 @@ window.CCMVR_ADMIN = (function () {
             .filter(p => !(p.arbitrage && p.arbitrage.retenue_top3))
             .sort((a, b) => (b.nbAdhesions ?? -1) - (a.nbAdhesions ?? -1) || b.communesCount - a.communesCount);
 
+        const getTechCardClass = (dec) => {
+            if (dec === 'Retenue') return 'tech-card-retenue';
+            if (dec === 'Retenue sous réserve') return 'tech-card-reserve';
+            if (dec === 'Non retenue') return 'tech-card-non-retenue';
+            return 'bg-white border-sky-300';
+        };
+
+        const getTechDecisionBadge = (dec) => {
+            if (dec === 'Retenue') return '<span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-600 text-white">✓ Retenue</span>';
+            if (dec === 'Retenue sous réserve') return '<span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-500 text-white">⚠ Sous réserve</span>';
+            if (dec === 'Non retenue') return '<span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-rose-600 text-white">✕ Non retenue</span>';
+            return '';
+        };
+
         if (top3.length === 0) {
             top3El.innerHTML = '<div class="p-6 rounded-2xl bg-white border border-dashed border-slate-300 text-center text-sm text-slate-600">Aucune action retenue pour le moment. Vous pouvez repêcher des propositions ci-dessous.</div>';
         } else {
@@ -1164,14 +1187,16 @@ window.CCMVR_ADMIN = (function () {
                     ? `${p.pctAdhesion}% adhésion (${p.nbAdhesions}/${p.nbPresents})`
                     : `${p.nbAdhesions ?? 0} adhésion(s)`;
                 return `
-                    <div class="p-5 rounded-2xl bg-white border-2 border-sky-300 shadow-md space-y-4">
+                    <div data-tech-card="${escapeHtml(p.id)}" class="p-5 rounded-2xl border-2 shadow-md space-y-4 transition-colors ${getTechCardClass(arb.decision)}">
                         <div class="flex flex-wrap items-start justify-between gap-3">
                             <div class="min-w-0 flex-1">
                                 <div class="flex flex-wrap items-center gap-2 mb-1">
                                     <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-400 text-slate-900">⭐ Axe #${idx + 1}</span>
-                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800">${escapeHtml(adhLabel)}</span>
+                                    ${getTechDecisionBadge(arb.decision)}
+                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-900">${escapeHtml(adhLabel)}</span>
                                     <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-900">${p.communesCount} commune(s)</span>
-                                    <span class="text-xs text-slate-500">${escapeHtml(p.cout_investissement)}</span>
+                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700">Invest. : <strong>${escapeHtml(p.cout_investissement)}</strong></span>
+                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700">Fonct. : <strong>${escapeHtml(p.cout_fonctionnement)}</strong></span>
                                 </div>
                                 <h4 class="text-base font-extrabold text-slate-900">${escapeHtml(p.intitule)}</h4>
                                 <p class="text-xs text-slate-600 mt-1">${escapeHtml(p.description)}</p>
@@ -1271,7 +1296,9 @@ window.CCMVR_ADMIN = (function () {
                                 <span class="px-2 py-0.5 rounded-full text-xs font-extrabold ${isTopReserve ? 'bg-amber-200 text-amber-950' : 'bg-slate-100 text-slate-700'}">Rang ${rangLabel}</span>
                                 <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800">${escapeHtml(adhLabel)}</span>
                                 <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-900">${p.communesCount} commune(s)</span>
-                                <span class="text-xs text-slate-500">${escapeHtml(p.cout_investissement)} · ${escapeHtml(p.echeance)}</span>
+                                <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">Invest. : <strong>${escapeHtml(p.cout_investissement)}</strong></span>
+                                <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">Fonct. : <strong>${escapeHtml(p.cout_fonctionnement)}</strong></span>
+                                <span class="text-xs text-slate-500">${escapeHtml(p.echeance)}</span>
                             </div>
                             <div class="font-bold text-sm text-slate-900">${escapeHtml(p.intitule)}</div>
                             <div class="text-xs text-slate-600 line-clamp-2 mt-0.5">${escapeHtml(p.description)}</div>
@@ -1283,6 +1310,14 @@ window.CCMVR_ADMIN = (function () {
                 `;
             }).join('');
         }
+
+        top3El.querySelectorAll('[data-tech-dec]').forEach(sel => sel.addEventListener('change', () => {
+            const pid = sel.getAttribute('data-tech-dec');
+            const card = top3El.querySelector(`[data-tech-card="${CSS.escape(pid)}"]`);
+            if (!card) return;
+            card.classList.remove('tech-card-retenue', 'tech-card-reserve', 'tech-card-non-retenue', 'bg-white', 'border-sky-300');
+            card.className = `p-5 rounded-2xl border-2 shadow-md space-y-4 transition-colors ${getTechCardClass(sel.value)}`;
+        }));
 
         top3El.querySelectorAll('[data-tech-up], [data-tech-down]').forEach(btn => btn.addEventListener('click', async () => {
             const pid = btn.getAttribute('data-tech-up') || btn.getAttribute('data-tech-down');

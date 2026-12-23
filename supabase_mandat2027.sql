@@ -5099,6 +5099,245 @@ BEGIN
 END;
 $$;
 
+-- ============================================================================
+-- 8. Évolutions v5.2 : Départage ex-æquo Top 3 en Étape 2 & Mobilité vierge en test
+-- ============================================================================
+
+ALTER TABLE public.mandat2027_commission_sessions
+    ADD COLUMN IF NOT EXISTS top3_tie_resolved boolean NOT NULL DEFAULT false;
+
+CREATE OR REPLACE FUNCTION public.mandat2027_get_commission_session_v2(
+    p_thematique text,
+    p_code text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_theme text := trim(coalesce(p_thematique, ''));
+    v_phase integer;
+    v_date date;
+    v_presents integer;
+    v_tie_resolved boolean := false;
+    v_items jsonb;
+BEGIN
+    IF NOT public.mandat2027_verify_commission_global_code(p_code) THEN
+        RAISE EXCEPTION 'Mot de passe des commissions EPCI invalide.';
+    END IF;
+
+    v_phase := public.mandat2027_resolve_phase(v_theme);
+    IF v_phase <> 2 THEN
+        RAISE EXCEPTION 'La séance de commission EPCI (Étape 2) n''est pas ouverte pour cette thématique.';
+    END IF;
+
+    SELECT cs.date_commission, cs.nb_presents, COALESCE(cs.top3_tie_resolved, false)
+    INTO v_date, v_presents, v_tie_resolved
+    FROM public.mandat2027_commission_sessions cs
+    WHERE cs.thematique = v_theme;
+
+    SELECT COALESCE(jsonb_agg(row_to_json(t)), '[]'::jsonb)
+    INTO v_items
+    FROM (
+        SELECT
+            p.id,
+            p.commune,
+            p.intitule,
+            p.description,
+            p.besoin_publics,
+            p.portee_communes,
+            p.communes_concernees,
+            p.cout_investissement,
+            p.cout_fonctionnement,
+            p.financements,
+            p.acteurs_associer,
+            p.acteurs_autres,
+            p.echeance,
+            p.indicateurs,
+            p.origine_phase,
+            p.created_at,
+            COALESCE((
+                SELECT COUNT(DISTINCT b.commune)::bigint
+                FROM public.mandat2027_paniers_communes b
+                WHERE b.proposition_id = p.id
+            ), 0) AS communes_count,
+            COALESCE((
+                SELECT array_agg(DISTINCT b.commune ORDER BY b.commune ASC)
+                FROM public.mandat2027_paniers_communes b
+                WHERE b.proposition_id = p.id
+            ), '{}'::text[]) AS communes_list,
+            a.nb_adhesions,
+            CASE
+                WHEN COALESCE(v_presents, 0) > 0 AND a.nb_adhesions IS NOT NULL
+                THEN ROUND((a.nb_adhesions::numeric / v_presents::numeric) * 100)::integer
+                ELSE NULL
+            END AS pct_adhesion,
+            COALESCE(a.retenue_top3, false) AS retenue_top3,
+            a.rang_commission
+        FROM public.mandat2027_propositions p
+        LEFT JOIN public.mandat2027_arbitrages_commission a ON a.proposition_id = p.id
+        WHERE p.thematique = v_theme
+          AND p.statut = 'active'
+          AND (
+              EXISTS (SELECT 1 FROM public.mandat2027_paniers_communes b WHERE b.proposition_id = p.id)
+              OR p.origine_phase IN (1, 2)
+          )
+        ORDER BY COALESCE(a.nb_adhesions, -1) DESC, COALESCE(a.rang_commission, 99) ASC, communes_count DESC, p.created_at ASC
+    ) t;
+
+    RETURN jsonb_build_object(
+        'phase', v_phase,
+        'thematique', v_theme,
+        'date_commission', v_date,
+        'nb_presents', v_presents,
+        'top3_tie_resolved', COALESCE(v_tie_resolved, false),
+        'items', v_items
+    );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.mandat2027_commission_set_adhesion(
+    p_thematique text,
+    p_code text,
+    p_proposition_id uuid,
+    p_nb_adhesions integer
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_theme text := trim(coalesce(p_thematique, ''));
+    v_date date;
+    v_presents integer;
+BEGIN
+    IF NOT public.mandat2027_verify_commission_global_code(p_code) THEN
+        RAISE EXCEPTION 'Mot de passe des commissions EPCI invalide.';
+    END IF;
+    IF public.mandat2027_resolve_phase(v_theme) <> 2 THEN
+        RAISE EXCEPTION 'La séance de commission EPCI (Étape 2) n''est pas ouverte pour cette thématique.';
+    END IF;
+
+    SELECT cs.date_commission, cs.nb_presents
+    INTO v_date, v_presents
+    FROM public.mandat2027_commission_sessions cs
+    WHERE cs.thematique = v_theme;
+
+    IF v_date IS NULL OR COALESCE(v_presents, 0) < 1 THEN
+        RAISE EXCEPTION 'Veuillez d''abord renseigner la date de la commission et le nombre de personnes présentes.';
+    END IF;
+
+    IF p_nb_adhesions IS NOT NULL AND (p_nb_adhesions < 0 OR p_nb_adhesions > v_presents) THEN
+        RAISE EXCEPTION 'Le nombre d''adhésions (%) doit être compris entre 0 et le nombre de présents (%).', p_nb_adhesions, v_presents;
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM public.mandat2027_propositions p
+        WHERE p.id = p_proposition_id AND p.thematique = v_theme AND p.statut = 'active'
+    ) THEN
+        RAISE EXCEPTION 'Fiche action introuvable pour cette commission.';
+    END IF;
+
+    INSERT INTO public.mandat2027_arbitrages_commission (
+        proposition_id, thematique, nb_adhesions, updated_at
+    )
+    VALUES (p_proposition_id, v_theme, p_nb_adhesions, now())
+    ON CONFLICT (proposition_id) DO UPDATE
+    SET nb_adhesions = EXCLUDED.nb_adhesions,
+        updated_at = now();
+
+    UPDATE public.mandat2027_commission_sessions
+    SET top3_tie_resolved = false,
+        updated_at = now()
+    WHERE thematique = v_theme;
+
+    PERFORM public.mandat2027_commission_recompute_top3(v_theme);
+
+    RETURN jsonb_build_object(
+        'proposition_id', p_proposition_id,
+        'nb_adhesions', p_nb_adhesions,
+        'nb_presents', v_presents
+    );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.mandat2027_commission_choose_top3(
+    p_thematique text,
+    p_code text,
+    p_chosen_ids uuid[]
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_theme text := trim(coalesce(p_thematique, ''));
+    v_ids uuid[] := COALESCE(p_chosen_ids, '{}');
+    v_pid uuid;
+    v_idx integer := 0;
+    v_seen uuid[] := '{}';
+BEGIN
+    IF NOT public.mandat2027_verify_commission_global_code(p_code) THEN
+        RAISE EXCEPTION 'Mot de passe des commissions EPCI invalide.';
+    END IF;
+    IF public.mandat2027_resolve_phase(v_theme) <> 2 THEN
+        RAISE EXCEPTION 'La séance de commission EPCI (Étape 2) n''est pas ouverte pour cette thématique.';
+    END IF;
+    IF cardinality(v_ids) < 1 OR cardinality(v_ids) > 3 THEN
+        RAISE EXCEPTION 'Vous devez sélectionner entre 1 et 3 actions pour le Top 3.';
+    END IF;
+
+    FOREACH v_pid IN ARRAY v_ids LOOP
+        IF v_pid = ANY(v_seen) THEN
+            RAISE EXCEPTION 'Une même action ne peut pas être sélectionnée deux fois.';
+        END IF;
+        IF NOT EXISTS (
+            SELECT 1
+            FROM public.mandat2027_propositions p
+            JOIN public.mandat2027_arbitrages_commission a ON a.proposition_id = p.id
+            WHERE p.id = v_pid
+              AND p.thematique = v_theme
+              AND p.statut = 'active'
+              AND COALESCE(a.nb_adhesions, 0) > 0
+        ) THEN
+            RAISE EXCEPTION 'Action invalide ou sans adhésion pour cette thématique.';
+        END IF;
+        v_seen := array_append(v_seen, v_pid);
+    END LOOP;
+
+    UPDATE public.mandat2027_arbitrages_commission
+    SET retenue_top3 = false,
+        rang_commission = NULL,
+        updated_at = now()
+    WHERE thematique = v_theme;
+
+    FOREACH v_pid IN ARRAY v_ids LOOP
+        v_idx := v_idx + 1;
+        UPDATE public.mandat2027_arbitrages_commission
+        SET retenue_top3 = true,
+            rang_commission = v_idx,
+            updated_at = now()
+        WHERE proposition_id = v_pid AND thematique = v_theme;
+    END LOOP;
+
+    UPDATE public.mandat2027_commission_sessions
+    SET top3_tie_resolved = true,
+        updated_at = now()
+    WHERE thematique = v_theme;
+
+    RETURN jsonb_build_object(
+        'thematique', v_theme,
+        'chosen_count', v_idx,
+        'top3_tie_resolved', true
+    );
+END;
+$$;
+GRANT EXECUTE ON FUNCTION public.mandat2027_commission_choose_top3(text, text, uuid[]) TO anon, authenticated;
+
 GRANT EXECUTE ON FUNCTION public.mandat2027_resolve_phase(text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mandat2027_get_phases_state() TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mandat2027_verify_commune_code(text, text) TO anon, authenticated;
@@ -5745,7 +5984,7 @@ BEGIN
     -- Pré-remplissage des séances et adhésions pour 10 thèmes (tourisme & dechets laissés vierges pour tester l'Étape 2 à froid)
     FOR v_ti IN 1..array_length(v_themes, 1) LOOP
         v_th := v_themes[v_ti];
-        IF v_th IN ('tourisme', 'dechets') THEN
+        IF v_th IN ('mobilite', 'tourisme', 'dechets') THEN
             CONTINUE;
         END IF;
 
@@ -5824,3 +6063,242 @@ BEGIN
     );
 END;
 $$;
+
+-- ============================================================================
+-- 8. Évolutions v5.2 : Départage ex-æquo Top 3 en Étape 2 & Mobilité vierge en test
+-- ============================================================================
+
+ALTER TABLE public.mandat2027_commission_sessions
+    ADD COLUMN IF NOT EXISTS top3_tie_resolved boolean NOT NULL DEFAULT false;
+
+CREATE OR REPLACE FUNCTION public.mandat2027_get_commission_session_v2(
+    p_thematique text,
+    p_code text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_theme text := trim(coalesce(p_thematique, ''));
+    v_phase integer;
+    v_date date;
+    v_presents integer;
+    v_tie_resolved boolean := false;
+    v_items jsonb;
+BEGIN
+    IF NOT public.mandat2027_verify_commission_global_code(p_code) THEN
+        RAISE EXCEPTION 'Mot de passe des commissions EPCI invalide.';
+    END IF;
+
+    v_phase := public.mandat2027_resolve_phase(v_theme);
+    IF v_phase <> 2 THEN
+        RAISE EXCEPTION 'La séance de commission EPCI (Étape 2) n''est pas ouverte pour cette thématique.';
+    END IF;
+
+    SELECT cs.date_commission, cs.nb_presents, COALESCE(cs.top3_tie_resolved, false)
+    INTO v_date, v_presents, v_tie_resolved
+    FROM public.mandat2027_commission_sessions cs
+    WHERE cs.thematique = v_theme;
+
+    SELECT COALESCE(jsonb_agg(row_to_json(t)), '[]'::jsonb)
+    INTO v_items
+    FROM (
+        SELECT
+            p.id,
+            p.commune,
+            p.intitule,
+            p.description,
+            p.besoin_publics,
+            p.portee_communes,
+            p.communes_concernees,
+            p.cout_investissement,
+            p.cout_fonctionnement,
+            p.financements,
+            p.acteurs_associer,
+            p.acteurs_autres,
+            p.echeance,
+            p.indicateurs,
+            p.origine_phase,
+            p.created_at,
+            COALESCE((
+                SELECT COUNT(DISTINCT b.commune)::bigint
+                FROM public.mandat2027_paniers_communes b
+                WHERE b.proposition_id = p.id
+            ), 0) AS communes_count,
+            COALESCE((
+                SELECT array_agg(DISTINCT b.commune ORDER BY b.commune ASC)
+                FROM public.mandat2027_paniers_communes b
+                WHERE b.proposition_id = p.id
+            ), '{}'::text[]) AS communes_list,
+            a.nb_adhesions,
+            CASE
+                WHEN COALESCE(v_presents, 0) > 0 AND a.nb_adhesions IS NOT NULL
+                THEN ROUND((a.nb_adhesions::numeric / v_presents::numeric) * 100)::integer
+                ELSE NULL
+            END AS pct_adhesion,
+            COALESCE(a.retenue_top3, false) AS retenue_top3,
+            a.rang_commission
+        FROM public.mandat2027_propositions p
+        LEFT JOIN public.mandat2027_arbitrages_commission a ON a.proposition_id = p.id
+        WHERE p.thematique = v_theme
+          AND p.statut = 'active'
+          AND (
+              EXISTS (SELECT 1 FROM public.mandat2027_paniers_communes b WHERE b.proposition_id = p.id)
+              OR p.origine_phase IN (1, 2)
+          )
+        ORDER BY COALESCE(a.nb_adhesions, -1) DESC, COALESCE(a.rang_commission, 99) ASC, communes_count DESC, p.created_at ASC
+    ) t;
+
+    RETURN jsonb_build_object(
+        'phase', v_phase,
+        'thematique', v_theme,
+        'date_commission', v_date,
+        'nb_presents', v_presents,
+        'top3_tie_resolved', COALESCE(v_tie_resolved, false),
+        'items', v_items
+    );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.mandat2027_commission_set_adhesion(
+    p_thematique text,
+    p_code text,
+    p_proposition_id uuid,
+    p_nb_adhesions integer
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_theme text := trim(coalesce(p_thematique, ''));
+    v_date date;
+    v_presents integer;
+BEGIN
+    IF NOT public.mandat2027_verify_commission_global_code(p_code) THEN
+        RAISE EXCEPTION 'Mot de passe des commissions EPCI invalide.';
+    END IF;
+    IF public.mandat2027_resolve_phase(v_theme) <> 2 THEN
+        RAISE EXCEPTION 'La séance de commission EPCI (Étape 2) n''est pas ouverte pour cette thématique.';
+    END IF;
+
+    SELECT cs.date_commission, cs.nb_presents
+    INTO v_date, v_presents
+    FROM public.mandat2027_commission_sessions cs
+    WHERE cs.thematique = v_theme;
+
+    IF v_date IS NULL OR COALESCE(v_presents, 0) < 1 THEN
+        RAISE EXCEPTION 'Veuillez d''abord renseigner la date de la commission et le nombre de personnes présentes.';
+    END IF;
+
+    IF p_nb_adhesions IS NOT NULL AND (p_nb_adhesions < 0 OR p_nb_adhesions > v_presents) THEN
+        RAISE EXCEPTION 'Le nombre d''adhésions (%) doit être compris entre 0 et le nombre de présents (%).', p_nb_adhesions, v_presents;
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM public.mandat2027_propositions p
+        WHERE p.id = p_proposition_id AND p.thematique = v_theme AND p.statut = 'active'
+    ) THEN
+        RAISE EXCEPTION 'Fiche action introuvable pour cette commission.';
+    END IF;
+
+    INSERT INTO public.mandat2027_arbitrages_commission (
+        proposition_id, thematique, nb_adhesions, updated_at
+    )
+    VALUES (p_proposition_id, v_theme, p_nb_adhesions, now())
+    ON CONFLICT (proposition_id) DO UPDATE
+    SET nb_adhesions = EXCLUDED.nb_adhesions,
+        updated_at = now();
+
+    UPDATE public.mandat2027_commission_sessions
+    SET top3_tie_resolved = false,
+        updated_at = now()
+    WHERE thematique = v_theme;
+
+    PERFORM public.mandat2027_commission_recompute_top3(v_theme);
+
+    RETURN jsonb_build_object(
+        'proposition_id', p_proposition_id,
+        'nb_adhesions', p_nb_adhesions,
+        'nb_presents', v_presents
+    );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.mandat2027_commission_choose_top3(
+    p_thematique text,
+    p_code text,
+    p_chosen_ids uuid[]
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_theme text := trim(coalesce(p_thematique, ''));
+    v_ids uuid[] := COALESCE(p_chosen_ids, '{}');
+    v_pid uuid;
+    v_idx integer := 0;
+    v_seen uuid[] := '{}';
+BEGIN
+    IF NOT public.mandat2027_verify_commission_global_code(p_code) THEN
+        RAISE EXCEPTION 'Mot de passe des commissions EPCI invalide.';
+    END IF;
+    IF public.mandat2027_resolve_phase(v_theme) <> 2 THEN
+        RAISE EXCEPTION 'La séance de commission EPCI (Étape 2) n''est pas ouverte pour cette thématique.';
+    END IF;
+    IF cardinality(v_ids) < 1 OR cardinality(v_ids) > 3 THEN
+        RAISE EXCEPTION 'Vous devez sélectionner entre 1 et 3 actions pour le Top 3.';
+    END IF;
+
+    FOREACH v_pid IN ARRAY v_ids LOOP
+        IF v_pid = ANY(v_seen) THEN
+            RAISE EXCEPTION 'Une même action ne peut pas être sélectionnée deux fois.';
+        END IF;
+        IF NOT EXISTS (
+            SELECT 1
+            FROM public.mandat2027_propositions p
+            JOIN public.mandat2027_arbitrages_commission a ON a.proposition_id = p.id
+            WHERE p.id = v_pid
+              AND p.thematique = v_theme
+              AND p.statut = 'active'
+              AND COALESCE(a.nb_adhesions, 0) > 0
+        ) THEN
+            RAISE EXCEPTION 'Action invalide ou sans adhésion pour cette thématique.';
+        END IF;
+        v_seen := array_append(v_seen, v_pid);
+    END LOOP;
+
+    UPDATE public.mandat2027_arbitrages_commission
+    SET retenue_top3 = false,
+        rang_commission = NULL,
+        updated_at = now()
+    WHERE thematique = v_theme;
+
+    FOREACH v_pid IN ARRAY v_ids LOOP
+        v_idx := v_idx + 1;
+        UPDATE public.mandat2027_arbitrages_commission
+        SET retenue_top3 = true,
+            rang_commission = v_idx,
+            updated_at = now()
+        WHERE proposition_id = v_pid AND thematique = v_theme;
+    END LOOP;
+
+    UPDATE public.mandat2027_commission_sessions
+    SET top3_tie_resolved = true,
+        updated_at = now()
+    WHERE thematique = v_theme;
+
+    RETURN jsonb_build_object(
+        'thematique', v_theme,
+        'chosen_count', v_idx,
+        'top3_tie_resolved', true
+    );
+END;
+$$;
+GRANT EXECUTE ON FUNCTION public.mandat2027_commission_choose_top3(text, text, uuid[]) TO anon, authenticated;

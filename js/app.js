@@ -25,9 +25,9 @@ window.CCMVR_APP = (function () {
         deepLinkCommissionTheme: null,
         pendingCommissionTheme: null,
         p1Fiches: [],
-        commissionData: { date_commission: null, nb_presents: null, items: [] },
+        commissionData: { date_commission: null, nb_presents: null, top3_tie_resolved: false, items: [] },
         p2AdhesionTimers: {},
-        p2MergeSelection: new Set(),
+        tieSelection: new Set(),
         propModalMode: 'commune_add', // 'commune_add' | 'commune_edit' | 'commission_create' | 'commission_merge'
         propModalSourceIds: [],
         editingPropId: null,
@@ -1146,7 +1146,6 @@ window.CCMVR_APP = (function () {
     // --- Hub Thématique adaptatif (Étapes 1 / 2 / 3 / 4) ---
     async function openCommissionFichesHub(themeId) {
         state.currentTheme = themeId;
-        state.p2MergeSelection.clear();
         const theme = CFG.getThemeById(themeId);
         document.getElementById('hub-theme-icon').textContent = theme.icon;
         document.getElementById('hub-theme-title').textContent = theme.label;
@@ -1168,7 +1167,6 @@ window.CCMVR_APP = (function () {
 
     async function openThemeHub(themeId) {
         state.currentTheme = themeId;
-        state.p2MergeSelection.clear();
         const theme = CFG.getThemeById(themeId);
 
         await refreshOverview();
@@ -1294,7 +1292,100 @@ window.CCMVR_APP = (function () {
         }
     }
 
-    // --- HUB PHASE 2 : Commission EPCI (Date + Nb présents + Adhésion % + Top 0..3 auto) ---
+    // --- HUB PHASE 2 : Commission EPCI (Date + Nb présents + Adhésion % + Top 0..3 auto + départage ex-æquo) ---
+    function computeTop3TieInfo(items) {
+        const sortedPos = (items || [])
+            .filter(x => Number(x.nb_adhesions || 0) > 0)
+            .sort((a, b) => Number(b.nb_adhesions || 0) - Number(a.nb_adhesions || 0));
+
+        if (sortedPos.length <= 3) return { hasTie: false };
+        const threshold = Number(sortedPos[2].nb_adhesions || 0);
+        if (threshold <= 0 || Number(sortedPos[3].nb_adhesions || 0) !== threshold) {
+            return { hasTie: false };
+        }
+        const lockedItems = sortedPos.filter(x => Number(x.nb_adhesions || 0) > threshold);
+        const tiedItems = sortedPos.filter(x => Number(x.nb_adhesions || 0) === threshold);
+        const slotsToPick = Math.max(1, 3 - lockedItems.length);
+        return { hasTie: true, threshold, lockedItems, tiedItems, slotsToPick };
+    }
+
+    function openTop3TieModal() {
+        const items = state.commissionData.items || [];
+        const tieInfo = computeTop3TieInfo(items);
+        if (!tieInfo.hasTie) return;
+
+        const nbPresents = state.commissionData.nb_presents;
+        const pct = (nbPresents && nbPresents > 0) ? Math.round((tieInfo.threshold / nbPresents) * 100) : null;
+        const scoreTxt = pct !== null ? `${pct} % (${tieInfo.threshold}/${nbPresents} présents)` : `${tieInfo.threshold} adhésion(s)`;
+
+        document.getElementById('p2-tie-modal-desc').textContent =
+            `${tieInfo.tiedItems.length} fiches sont à égalité à ${scoreTxt}. Sélectionnez exactement ${tieInfo.slotsToPick} fiche(s) à retenir pour former un vrai Top 3 distinct.`;
+
+        const lockedEl = document.getElementById('p2-tie-locked-list');
+        if (tieInfo.lockedItems.length > 0) {
+            lockedEl.innerHTML = `
+                <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-800">Déjà qualifiée(s) d’office :</div>
+                ${tieInfo.lockedItems.map((p, idx) => `
+                    <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2 text-xs">
+                        <span class="font-bold text-slate-900">#${idx + 1} · ${escapeHtml(p.intitule)}</span>
+                        <span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white font-bold">${p.nb_adhesions} adh.</span>
+                    </div>
+                `).join('')}
+            `;
+        } else {
+            lockedEl.innerHTML = '';
+        }
+
+        state.tieSelection = new Set(
+            tieInfo.tiedItems.filter(x => x.retenue_top3).slice(0, tieInfo.slotsToPick).map(x => x.id)
+        );
+
+        const renderTieCandidates = () => {
+            const candEl = document.getElementById('p2-tie-candidates-list');
+            candEl.innerHTML = `
+                <div class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Fiches à égalité (${scoreTxt}) — choisissez-en ${tieInfo.slotsToPick} :</div>
+                ${tieInfo.tiedItems.map(p => {
+                    const checked = state.tieSelection.has(p.id);
+                    return `
+                        <label class="flex items-start gap-3 p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${checked ? 'border-ccmvr_indigo bg-indigo-50/70' : 'border-slate-200 bg-white hover:border-indigo-300'}">
+                            <input type="checkbox" data-tie-pick="${escapeHtml(p.id)}" ${checked ? 'checked' : ''} class="mt-1 w-4 h-4 accent-indigo-900 cursor-pointer shrink-0">
+                            <div class="min-w-0 flex-1">
+                                <div class="font-bold text-sm text-slate-900">${escapeHtml(p.intitule)}</div>
+                                <div class="text-xs text-slate-600 line-clamp-2 mt-0.5">${escapeHtml(p.description)}</div>
+                                ${(p.communes_list && p.communes_list.length) ? `<div class="text-[11px] text-indigo-800 font-semibold mt-1">Origine : ${escapeHtml(p.communes_list.join(', '))}</div>` : ''}
+                            </div>
+                        </label>
+                    `;
+                }).join('')}
+            `;
+
+            candEl.querySelectorAll('[data-tie-pick]').forEach(cb => {
+                cb.addEventListener('change', () => {
+                    const pid = cb.getAttribute('data-tie-pick');
+                    if (cb.checked) {
+                        if (state.tieSelection.size >= tieInfo.slotsToPick) {
+                            cb.checked = false;
+                            showToast(`Vous ne pouvez sélectionner que ${tieInfo.slotsToPick} fiche(s) parmi les ex-æquo.`, 'warning');
+                            return;
+                        }
+                        state.tieSelection.add(pid);
+                    } else {
+                        state.tieSelection.delete(pid);
+                    }
+                    renderTieCandidates();
+                });
+            });
+
+            document.getElementById('p2-tie-counter').textContent =
+                `Sélectionnées : ${state.tieSelection.size} / ${tieInfo.slotsToPick}`;
+            document.getElementById('btn-p2-tie-confirm').disabled =
+                state.tieSelection.size !== tieInfo.slotsToPick;
+        };
+
+        renderTieCandidates();
+        document.getElementById('p2-tie-modal').classList.add('active');
+    }
+
     async function loadPhase2View(silent = false) {
         const listEl = document.getElementById('p2-catalog-list');
         if (!silent) listEl.innerHTML = '<div class="text-sm text-slate-600 py-8 text-center">Chargement des fiches de la commission...</div>';
@@ -1303,6 +1394,7 @@ window.CCMVR_APP = (function () {
             state.commissionData = {
                 date_commission: data.date_commission || null,
                 nb_presents: data.nb_presents ? Number(data.nb_presents) : null,
+                top3_tie_resolved: Boolean(data.top3_tie_resolved),
                 items: data.items || []
             };
             renderPhase2View();
@@ -1327,23 +1419,43 @@ window.CCMVR_APP = (function () {
             }
         }
 
-        const mergeBar = document.getElementById('p2-merge-bar');
-        const mergeCount = state.p2MergeSelection.size;
-        mergeBar.classList.toggle('hidden', mergeCount < 1);
-        document.getElementById('p2-merge-count').textContent = mergeCount;
-        const mergeHint = document.getElementById('p2-merge-hint');
-        const mergeOpenBtn = document.getElementById('btn-p2-open-merge');
-        if (mergeHint && mergeOpenBtn) {
-            if (mergeCount === 1) {
-                mergeHint.textContent = 'fiche sélectionnée — cochez au moins 1 autre fiche similaire pour les regrouper';
-                mergeOpenBtn.disabled = true;
+        const items = state.commissionData.items || [];
+        const tieInfo = computeTop3TieInfo(items);
+        const tieAlertEl = document.getElementById('p2-tie-alert');
+        if (tieAlertEl) {
+            if (tieInfo.hasTie && !state.commissionData.top3_tie_resolved) {
+                const pct = (nbPresents && nbPresents > 0) ? Math.round((tieInfo.threshold / nbPresents) * 100) : null;
+                const scoreTxt = pct !== null ? `${pct} % (${tieInfo.threshold}/${nbPresents} présents)` : `${tieInfo.threshold} adhésion(s)`;
+                tieAlertEl.classList.remove('hidden');
+                tieAlertEl.innerHTML = `
+                    <div class="tie-alert-box p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="text-xs sm:text-sm text-rose-950 space-y-0.5">
+                            <div class="font-extrabold text-rose-800">🚨 Égalité détectée sur le Top 3 (${tieInfo.tiedItems.length} fiches à ${scoreTxt})</div>
+                            <div>Plusieurs actions ont obtenu le même nombre d’adhésions, ce qui fausse le Top 3 automatique. Veuillez départager les ex-æquo pour choisir un vrai Top 3 distinct.</div>
+                        </div>
+                        <button type="button" id="btn-p2-open-tie-modal" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shrink-0 shadow-sm">
+                            ⚖️ Départager et choisir le Top 3
+                        </button>
+                    </div>
+                `;
+                document.getElementById('btn-p2-open-tie-modal')?.addEventListener('click', openTop3TieModal);
+            } else if (tieInfo.hasTie && state.commissionData.top3_tie_resolved) {
+                tieAlertEl.classList.remove('hidden');
+                tieAlertEl.innerHTML = `
+                    <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span class="font-bold text-emerald-900">✓ Égalité arbitrée en commission : Top 3 distinct validé parmi les ex-æquo.</span>
+                        <button type="button" id="btn-p2-open-tie-modal" class="px-3 py-1.5 rounded-xl bg-white border border-emerald-300 text-emerald-900 font-bold hover:bg-emerald-100">
+                            ✏️ Modifier le choix du Top 3
+                        </button>
+                    </div>
+                `;
+                document.getElementById('btn-p2-open-tie-modal')?.addEventListener('click', openTop3TieModal);
             } else {
-                mergeHint.textContent = 'fiches sélectionnées — prêtes à être regroupées en 1 fiche action';
-                mergeOpenBtn.disabled = false;
+                tieAlertEl.classList.add('hidden');
+                tieAlertEl.innerHTML = '';
             }
         }
 
-        const items = state.commissionData.items || [];
         const top3Items = items
             .filter(x => x.retenue_top3)
             .sort((a, b) => Number(a.rang_commission || 99) - Number(b.rang_commission || 99));
@@ -1410,7 +1522,6 @@ window.CCMVR_APP = (function () {
         }
 
         listEl.innerHTML = filtered.map((p, idx) => {
-            const checkedMerge = state.p2MergeSelection.has(p.id);
             const adhVal = (p.nb_adhesions !== null && p.nb_adhesions !== undefined) ? p.nb_adhesions : '';
             const adhNum = Number(p.nb_adhesions || 0);
             const pct = (sessionReady && p.nb_adhesions !== null && p.nb_adhesions !== undefined)
@@ -1419,13 +1530,9 @@ window.CCMVR_APP = (function () {
             const top3Idx = p.retenue_top3 ? top3Items.findIndex(x => x.id === p.id) + 1 : null;
 
             return `
-                <div class="p-4 sm:p-5 rounded-2xl bg-white border-2 ${checkedMerge ? 'fiche-merge-selected' : (p.retenue_top3 ? 'border-amber-400 shadow-md' : 'border-slate-200')} space-y-3 transition-all">
+                <div class="p-4 sm:p-5 rounded-2xl bg-white border-2 ${p.retenue_top3 ? 'border-amber-400 shadow-md' : 'border-slate-200'} space-y-3 transition-all">
                     <div class="flex flex-wrap items-start justify-between gap-2">
                         <div class="flex items-start gap-2.5 min-w-0 flex-1">
-                            <label class="merge-toggle-pill ${checkedMerge ? 'selected' : ''} shrink-0 mt-0.5" title="Cocher 2 fiches similaires ou plus pour les fusionner en 1 fiche action">
-                                <input type="checkbox" data-p2-merge="${escapeHtml(p.id)}" ${checkedMerge ? 'checked' : ''} class="w-4 h-4 accent-indigo-900 cursor-pointer">
-                                <span>🔗 Regrouper</span>
-                            </label>
                             <div class="min-w-0 cursor-pointer" data-p2-detail="${escapeHtml(p.id)}">
                                 <div class="flex flex-wrap items-center gap-1.5 mb-1">
                                     <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-indigo-900 text-white">#${idx + 1}</span>
@@ -1484,15 +1591,6 @@ window.CCMVR_APP = (function () {
             el.addEventListener('click', () => {
                 const prop = items.find(x => x.id === el.getAttribute('data-p2-detail'));
                 if (prop) openPropDetailModal(prop, 'p2_commission');
-            });
-        });
-
-        listEl.querySelectorAll('[data-p2-merge]').forEach(cb => {
-            cb.addEventListener('change', () => {
-                const pid = cb.getAttribute('data-p2-merge');
-                if (cb.checked) state.p2MergeSelection.add(pid);
-                else state.p2MergeSelection.delete(pid);
-                renderPhase2View();
             });
         });
 
@@ -1576,7 +1674,8 @@ window.CCMVR_APP = (function () {
                                         <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-400 text-slate-900">⭐ Axe #${p.rang_commission || (idx + 1)}</span>
                                         <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-900">${p.communes_count || 0} commune(s)</span>
                                         ${adhPill}
-                                        <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">${escapeHtml(p.cout_investissement)}</span>
+                                        <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">Invest. : ${escapeHtml(p.cout_investissement)}</span>
+                                        <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">Fonct. : ${escapeHtml(p.cout_fonctionnement)}</span>
                                         <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800">${escapeHtml(p.echeance)}</span>
                                     </div>
                                     <h4 class="text-base sm:text-lg font-extrabold text-slate-900">${escapeHtml(p.intitule)}</h4>
@@ -2088,7 +2187,6 @@ window.CCMVR_APP = (function () {
                     nb_adhesions: null,
                     source_ids: state.propModalSourceIds
                 });
-                state.p2MergeSelection.clear();
                 document.getElementById('prop-modal').classList.remove('active');
                 showToast(state.propModalSourceIds.length >= 2
                     ? 'Fiches regroupées en 1 fiche action !'
@@ -2196,6 +2294,15 @@ window.CCMVR_APP = (function () {
         document.getElementById('btn-finish-survey').addEventListener('click', openMerciScreen);
 
         document.getElementById('btn-back-to-themes').addEventListener('click', async () => {
+            const inPhase2 = !document.getElementById('hub-phase-2').classList.contains('hidden');
+            if (inPhase2) {
+                const tieInfo = computeTop3TieInfo(state.commissionData.items || []);
+                if (tieInfo.hasTie && !state.commissionData.top3_tie_resolved) {
+                    if (!confirm('Attention : plusieurs fiches sont à égalité sur le Top 3 et n’ont pas encore été départagées.\n\nVoulez-vous vraiment quitter sans choisir un Top 3 distinct ?')) {
+                        return;
+                    }
+                }
+            }
             await refreshOverview();
             goToStep('step-themes');
             renderConstellation();
@@ -2212,7 +2319,6 @@ window.CCMVR_APP = (function () {
             exitAllProjectorFullscreen();
             state.commissionGlobalCode = '';
             state.pendingCommissionTheme = null;
-            state.p2MergeSelection.clear();
             enterCommissionThemesView();
         });
         document.getElementById('btn-p2-fullscreen').addEventListener('click', () => {
@@ -2220,12 +2326,23 @@ window.CCMVR_APP = (function () {
         });
         document.getElementById('btn-p2-refresh').addEventListener('click', () => loadPhase2View(false));
         document.getElementById('btn-p2-create-action').addEventListener('click', () => openCommissionPropModal([]));
-        document.getElementById('btn-p2-clear-merge').addEventListener('click', () => {
-            state.p2MergeSelection.clear();
-            renderPhase2View();
-        });
-        document.getElementById('btn-p2-open-merge').addEventListener('click', () => {
-            openCommissionPropModal(Array.from(state.p2MergeSelection));
+        document.getElementById('btn-close-tie-modal').addEventListener('click', () => document.getElementById('p2-tie-modal').classList.remove('active'));
+        document.getElementById('btn-p2-tie-confirm').addEventListener('click', async () => {
+            const tieInfo = computeTop3TieInfo(state.commissionData.items || []);
+            if (!tieInfo.hasTie || state.tieSelection.size !== tieInfo.slotsToPick) return;
+            const chosenIds = [...tieInfo.lockedItems.map(x => x.id), ...Array.from(state.tieSelection)];
+            const btn = document.getElementById('btn-p2-tie-confirm');
+            btn.disabled = true;
+            try {
+                await API.commissionChooseTop3(state.currentTheme, state.commissionGlobalCode, chosenIds);
+                document.getElementById('p2-tie-modal').classList.remove('active');
+                showToast('Top 3 définitif enregistré !', 'success');
+                await Promise.all([loadPhase2View(true), refreshOverview()]);
+            } catch (err) {
+                showToast(err.message, 'error');
+            } finally {
+                btn.disabled = false;
+            }
         });
         document.getElementById('p2-search-input').addEventListener('input', renderPhase2View);
 
@@ -2267,7 +2384,7 @@ window.CCMVR_APP = (function () {
 
         // Fermeture modales (clic fond sombre + Échap)
         const backdropClosableIds = [
-            'qr-modal', 'summary-modal', 'prop-detail-modal', 'prop-modal',
+            'qr-modal', 'summary-modal', 'prop-detail-modal', 'p2-tie-modal', 'prop-modal',
             'admin-login-modal', 'admin-merge-modal', 'admin-edit-modal', 'admin-reset-modal'
         ];
         backdropClosableIds.forEach(id => {
@@ -2282,7 +2399,7 @@ window.CCMVR_APP = (function () {
             if (e.key !== 'Escape') return;
             const escPriorityIds = [
                 'admin-reset-modal', 'admin-edit-modal', 'admin-merge-modal',
-                'prop-modal', 'prop-detail-modal', 'summary-modal', 'qr-modal', 'admin-login-modal'
+                'prop-modal', 'p2-tie-modal', 'prop-detail-modal', 'summary-modal', 'qr-modal', 'admin-login-modal'
             ];
             for (const id of escPriorityIds) {
                 const modal = document.getElementById(id);

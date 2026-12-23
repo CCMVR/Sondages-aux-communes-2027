@@ -644,3 +644,24 @@ body.has-projector-fullscreen .step.active {
     border-color: #42396B;
     color: #ffffff;
 }
+
+/* Coloration Étape 3 selon Avis final élu & Alerte ex-æquo Top 3 (v5.2) */
+.tech-card-retenue {
+    border-color: #10b981 !important;
+    background-color: #ecfdf5 !important;
+}
+
+.tech-card-reserve {
+    border-color: #f59e0b !important;
+    background-color: #fffbeb !important;
+}
+
+.tech-card-non-retenue {
+    border-color: #ef4444 !important;
+    background-color: #fef2f2 !important;
+}
+
+.tie-alert-box {
+    border: 2px solid #dc2626;
+    background-color: #fef2f2;
+}
