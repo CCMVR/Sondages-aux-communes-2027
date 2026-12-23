@@ -1,7 +1,7 @@
-# Architecture Technique (v5.2 — Démarche en 4 étapes & Adhésion %)
+# Architecture Technique (v5.3 — Démarche en 4 étapes & Adhésion %)
 
 ## 1. Stack front-end (100 % statique sur GitHub Pages)
-- **HTML5 / CSS3 / JS modulaire** sans étape de build : `index.html`, `css/styles.css`, `js/config.js`, `js/map-data.js`, `js/api.js`, `js/map-ui.js`, `js/app.js`, `js/admin.js` (cache-busting `?v=5.2`).
+- **HTML5 / CSS3 / JS modulaire** sans étape de build : `index.html`, `css/styles.css`, `js/config.js`, `js/map-data.js`, `js/api.js`, `js/map-ui.js`, `js/app.js`, `js/admin.js` (cache-busting `?v=5.3`).
 - **Librairies** : Tailwind CSS précompilé (`css/tailwind.min.css`), `@supabase/supabase-js@2`, `Chart.js` v4, `qrcodejs`, `canvas-confetti`.
 - **Carte SVG réelle** : contours officiels IGN (`geo.api.gouv.fr`) projetés en `js/map-data.js`.
 

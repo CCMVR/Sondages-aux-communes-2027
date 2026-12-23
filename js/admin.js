@@ -950,8 +950,12 @@ window.CCMVR_ADMIN = (function () {
             const arb = p.arbitrage || {};
             const adhNum = p.nbAdhesions ?? 0;
             const pct = p.pctAdhesion;
+            const isValidated = p.nbAdhesions !== null && p.nbAdhesions !== undefined;
+            const commCardCls = isValidated
+                ? (arb.retenue_top3 ? 'p2-fiche-validee-top3' : 'p2-fiche-validee')
+                : 'bg-white border-slate-200';
             return `
-                <div class="p-5 rounded-2xl bg-white border-2 ${arb.retenue_top3 ? 'border-amber-400 shadow-lg' : 'border-slate-200'} space-y-4">
+                <div class="p-5 rounded-2xl border-2 ${commCardCls} space-y-4">
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div>
                             <div class="flex flex-wrap items-center gap-2 mb-1">
@@ -1310,14 +1314,6 @@ window.CCMVR_ADMIN = (function () {
                 `;
             }).join('');
         }
-
-        top3El.querySelectorAll('[data-tech-dec]').forEach(sel => sel.addEventListener('change', () => {
-            const pid = sel.getAttribute('data-tech-dec');
-            const card = top3El.querySelector(`[data-tech-card="${CSS.escape(pid)}"]`);
-            if (!card) return;
-            card.classList.remove('tech-card-retenue', 'tech-card-reserve', 'tech-card-non-retenue', 'bg-white', 'border-sky-300');
-            card.className = `p-5 rounded-2xl border-2 shadow-md space-y-4 transition-colors ${getTechCardClass(sel.value)}`;
-        }));
 
         top3El.querySelectorAll('[data-tech-up], [data-tech-down]').forEach(btn => btn.addEventListener('click', async () => {
             const pid = btn.getAttribute('data-tech-up') || btn.getAttribute('data-tech-down');

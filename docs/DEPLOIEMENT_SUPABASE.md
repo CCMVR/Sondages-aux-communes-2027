@@ -1,4 +1,4 @@
-# Guide de Déploiement — Supabase & GitHub Pages (v5.2)
+# Guide de Déploiement — Supabase & GitHub Pages (v5.3)
 
 ## 1. Déploiement SQL dans Supabase (`bnloivgpihtsxydjkgyc`)
 
@@ -27,7 +27,7 @@ Aucun mot de passe n’est stocké en clair dans le dépôt GitHub public. Lors 
 - **Étape 1 — Instance municipale (jusqu’au 15/02)** : accès par commune (carte des 14 communes + mot de passe communal + champ facultatif *Rapporteur / Instance*). Création, modification et suppression de **0 à 3 fiches action** par thématique sans classement ni adhésion.
 - **Étape 2 — Commission EPCI (jusqu’au 31/03)** : choix du thème dans la constellation/liste → saisie du **mot de passe unique** → **page unique dédiée** pour saisir la **date de la commission** et le **nombre de personnes présentes** → bouton **Continuer** vers les fiches des communes (ou QR Code `#commission=<thematique>` depuis **Admin → Séance Commission**). Saisie du **nombre brut d’adhésions** donnant le **taux d’adhésion (%)** (barre verte) et la sélection automatique des **0 à 3 premières actions**, avec alerte et modale de départage en cas d’ex-æquo sur le Top 3.
 - **Étape 3 — Analyse de faisabilité (jusqu’au 15/05)** : partenariat techniciens & élus **réservé exclusivement aux administrateurs** (aucun accès public tant que l’analyse n’est pas terminée). Les 2 comptes admins instruisent la grille d’analyse depuis **🛠️ Étape 3 · Analyse de faisabilité** (Invest. & Fonct. affichés, compétence EPCI, faisabilité financière, avis/commentaire technicien, avis final/commentaire élu avec coloration vert/orange/rouge), avec repêchage possible des actions `#4`, `#5`, `#6` et suivantes.
-- **Étape 4 — Plan de mandat définitif (à partir du 15/05)** : publication depuis l’Admin pour ouvrir la **consultation libre sans mot de passe** en lecture seule uniquement (constellation + motifs des propositions non retenues + frise chronologique **`2026-2028`**, **`2029-2030`**, **`2031-2032`**).
+- **Étape 4 — Plan de mandat définitif (à partir du 15/05)** : publication depuis l’Admin pour ouvrir la **consultation libre sans mot de passe** en lecture seule uniquement (ouverture par défaut sur la frise chronologique **`2026-2028`**, **`2029-2030`**, **`2031-2032`**, avec la constellation + motifs des propositions non retenues en onglet 2).
 
 ---
 

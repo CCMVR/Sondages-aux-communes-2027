@@ -549,9 +549,13 @@ window.CCMVR_APP = (function () {
 
     async function enterPublicPlanMode() {
         state.accessMode = 'public_plan';
+        state.themesPlanTab = 'timeline';
         await refreshOverview();
         goToStep('step-themes');
         renderConstellation();
+        if (CFG.THEMATIQUES.some(t => getPhaseForTheme(t.id) === 4)) {
+            await loadAndRenderMandatTimeline();
+        }
     }
 
     async function refreshOverview() {
@@ -678,7 +682,7 @@ window.CCMVR_APP = (function () {
                     <div class="absolute -top-2 -right-2 shadow-sm">${phaseTag}</div>
                     <div class="text-2xl leading-none mb-1">${t.icon}</div>
                     <div class="text-xs font-bold text-slate-800 leading-tight line-clamp-2">${escapeHtml(t.shortLabel)}</div>
-                    <div class="mt-1 text-xs font-semibold ${contributed ? 'text-amber-700' : 'text-slate-600'}">${escapeHtml(subStatus)}</div>
+                    <div class="mt-1 text-xs font-semibold ${contributed ? 'text-emerald-700' : 'text-slate-600'}">${escapeHtml(subStatus)}</div>
                 </button>
             `;
         }).join('');
@@ -740,7 +744,7 @@ window.CCMVR_APP = (function () {
 
             return `
                 <button type="button" data-list-open-theme="${escapeHtml(t.id)}"
-                    class="p-4 rounded-2xl bg-white border-2 ${contributed ? 'border-ccmvr_anis' : 'border-slate-200'} hover:border-ccmvr_indigo shadow-sm hover:shadow-md transition-all text-left flex items-center gap-3.5">
+                    class="p-4 rounded-2xl bg-white border-2 ${contributed ? 'theme-list-done' : 'border-slate-200'} hover:border-ccmvr_indigo shadow-sm hover:shadow-md transition-all text-left flex items-center gap-3.5">
                     <div class="w-11 h-11 rounded-xl bg-indigo-50 flex items-center justify-center text-2xl shrink-0">${t.icon}</div>
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center justify-between gap-2 mb-0.5">
@@ -1529,8 +1533,13 @@ window.CCMVR_APP = (function () {
                 : null;
             const top3Idx = p.retenue_top3 ? top3Items.findIndex(x => x.id === p.id) + 1 : null;
 
+            const isValidated = p.nb_adhesions !== null && p.nb_adhesions !== undefined;
+            const cardColorCls = isValidated
+                ? (p.retenue_top3 ? 'p2-fiche-validee-top3' : 'p2-fiche-validee')
+                : 'bg-white border-slate-200';
+
             return `
-                <div class="p-4 sm:p-5 rounded-2xl bg-white border-2 ${p.retenue_top3 ? 'border-amber-400 shadow-md' : 'border-slate-200'} space-y-3 transition-all">
+                <div class="p-4 sm:p-5 rounded-2xl border-2 ${cardColorCls} space-y-3 transition-all">
                     <div class="flex flex-wrap items-start justify-between gap-2">
                         <div class="flex items-start gap-2.5 min-w-0 flex-1">
                             <div class="min-w-0 cursor-pointer" data-p2-detail="${escapeHtml(p.id)}">
